@@ -45,6 +45,7 @@ if (process.env.CHECK === '1') {
 const now = Date.now();
 let posted = 0;
 const errors = [];
+const done = [];
 for (const [acc, info] of Object.entries(config.accounts)) {
   const dir = path.join('queue', acc);
   if (!fs.existsSync(dir)) continue;
@@ -59,7 +60,7 @@ for (const [acc, info] of Object.entries(config.accounts)) {
       if (p.status !== 'wait') continue;
       const due = Date.parse(p.at);
       if (due > now) continue;
-      if (now - due > LATE_LIMIT_MIN * 60000) { p.status = 'late'; changed = true; continue; }
+      if (now - due > LATE_LIMIT_MIN * 60000) { p.status = 'late'; changed = true; errors.push(`${acc} ${day} ${p.no}: 예정 시각보다 3시간 넘게 늦어서 안 올렸어요(late)`); continue; }
       if (posted >= MAX_PER_RUN) continue;
       const image = p.image ? `${RAW}/queue/${acc}/${day}/${encodeURIComponent(p.image)}` : '(글만)';
       if (!LIVE) { console.log(`[연습] ${acc} ${day} ${p.no} → ${image} (${p.text.length}자)`); continue; }
@@ -94,6 +95,7 @@ for (const [acc, info] of Object.entries(config.accounts)) {
         }
         posted++;
         console.log(`올림 ${acc} ${day} ${p.no} ${p.permalink || pub.id}`);
+        done.push(`${info.username} ${p.no} ${p.permalink || ''}`);
       } catch (e) {
         p.tries = (p.tries || 0) + 1;
         if (p.tries >= 3) p.status = 'error';
@@ -106,8 +108,72 @@ for (const [acc, info] of Object.entries(config.accounts)) {
     if (changed) fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');
   }
 }
+if (LIVE) await replies();
 console.log(LIVE ? `완료: ${posted}개 올림` : '연습 모드(LIVE≠1): 아무것도 올리지 않았어요');
+if (done.length) await notify(`✅ 스레드 올라감\n${done.join('\n')}`);
 if (errors.length) {
   console.error(errors.join('\n'));
   await notify(`⚠️ 스레드 자동 발행 문제\n${errors.join('\n')}`);
+}
+
+// ── 댓글 (2026-12-08 사용자 결정: 답글 초안 → 사용자 승인 → 자동으로 달기) ──
+// 1) 승인된 답글: queue/<계정>/reply_queue.json 의 status wait 항목을 reply_to_id 로 달아요(Claude가 사용자 승인 뒤에만 넣음).
+// 2) 새 댓글 모으기: 매시 0~14분 실행 때만, 최근 3일 우리 글의 댓글을 queue/<계정>/comments.json 에 쌓고 새 댓글 수를 알려요.
+//    필요한 권한: threads_read_replies(읽기)·threads_manage_replies(답글). 없으면 오류 알림이 와요.
+async function replies() {
+  const hourly = new Date().getUTCMinutes() < 15;
+  const newCount = [];
+  for (const [acc, info] of Object.entries(config.accounts)) {
+    const token = process.env[info.secret];
+    const dir = path.join('queue', acc);
+    if (!token || !fs.existsSync(dir)) continue;
+    let me;
+    try { me = await call('GET', `${API}/me`, { fields: 'id,username', access_token: token }); } catch (e) { errors.push(`${acc} 댓글: ${e.message}`); continue; }
+    if (me.username !== info.username) continue;
+    // 1) 승인된 답글 달기 (한 번에 계정당 5개까지)
+    const qf = path.join(dir, 'reply_queue.json');
+    if (fs.existsSync(qf)) {
+      const q = JSON.parse(fs.readFileSync(qf, 'utf8'));
+      let ch = false;
+      for (const r of q.filter(r => r.status === 'wait').slice(0, 5)) {
+        try {
+          const c = await call('POST', `${API}/${me.id}/threads`, { media_type: 'TEXT', text: r.text, reply_to_id: r.comment_id, access_token: token });
+          await sleep(3000);
+          const pub = await call('POST', `${API}/${me.id}/threads_publish`, { creation_id: c.id, access_token: token });
+          Object.assign(r, { status: 'done', id: pub.id, posted_at: new Date().toISOString() });
+          done.push(`${info.username} 답글 → @${r.to || ''}: ${r.text.slice(0, 30)}`);
+        } catch (e) {
+          r.tries = (r.tries || 0) + 1; if (r.tries >= 3) r.status = 'error';
+          r.error = String(e.message).slice(0, 200); errors.push(`${acc} 답글(${r.comment_id}): ${r.error}`);
+        }
+        ch = true; await sleep(2000);
+      }
+      if (ch) fs.writeFileSync(qf, JSON.stringify(q, null, 2) + '\n');
+    }
+    // 2) 새 댓글 모으기
+    if (!hourly) continue;
+    const cf = path.join(dir, 'comments.json');
+    const known = fs.existsSync(cf) ? JSON.parse(fs.readFileSync(cf, 'utf8')) : [];
+    const seen = new Set(known.map(c => c.id));
+    const since = Date.now() - 3 * 86400000;
+    let added = 0;
+    for (const day of fs.readdirSync(dir).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))) {
+      const file = path.join(dir, day, 'posts.json');
+      if (!fs.existsSync(file)) continue;
+      for (const p of JSON.parse(fs.readFileSync(file, 'utf8'))) {
+        if (p.status !== 'done' || !p.id || Date.parse(p.posted_at || p.at) < since) continue;
+        try {
+          const res = await call('GET', `${API}/${p.id}/conversation`, { fields: 'id,text,username,timestamp', reverse: 'false', access_token: token });
+          for (const c of res.data || []) {
+            if (seen.has(c.id) || c.username === info.username) continue;
+            known.push({ id: c.id, post_no: p.no, post_day: day, post_text: p.text.slice(0, 80), username: c.username, text: c.text || '', timestamp: c.timestamp, status: 'new' });
+            seen.add(c.id); added++;
+          }
+        } catch (e) { errors.push(`${acc} ${day} ${p.no} 댓글 읽기: ${String(e.message).slice(0, 150)}`); break; }
+        await sleep(500);
+      }
+    }
+    if (added) { fs.writeFileSync(cf, JSON.stringify(known, null, 2) + '\n'); newCount.push(`${info.username} ${added}개`); }
+  }
+  if (newCount.length) await notify(`💬 스레드 새 댓글: ${newCount.join(', ')}\nClaude 채팅에서 "댓글 답글 초안"이라고 하면 초안을 써 드려요.`);
 }

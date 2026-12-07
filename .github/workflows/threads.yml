@@ -45,6 +45,7 @@ jobs:
         run: |
           git config user.name "threads-bot"
           git config user.email "threads-bot@users.noreply.github.com"
+          [ -d queue ] || exit 0
           git add queue
           git diff --cached --quiet && exit 0
           git commit -m "발행 상태 갱신"

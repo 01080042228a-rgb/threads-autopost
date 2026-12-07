@@ -1,0 +1,6 @@
+{
+  "accounts": {
+    "issuepan": { "username": "issuepan.kr", "secret": "THREADS_TOKEN_ISSUEPAN", "thread_slots": ["07:30", "08:30", "10:00", "11:30", "12:30", "14:00", "16:00", "18:00", "20:00", "21:30"] },
+    "moneysunbae": { "username": "money.sunbae", "secret": "THREADS_TOKEN_MONEYSUNBAE", "thread_slots": ["07:30", "08:30", "10:00", "11:30", "12:30", "14:00", "16:00", "18:00", "20:00", "21:30"] }
+  }
+}

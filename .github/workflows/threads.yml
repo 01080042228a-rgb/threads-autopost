@@ -1,0 +1,72 @@
+name: threads-autopost
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'   # 15분마다 시각이 된 글 올리기
+    - cron: '17 3 * * 1'     # 월요일 12:17(한국) 토큰 연장
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: '토큰 연장만 하기'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: threads-autopost
+  cancel-in-progress: false
+
+jobs:
+  post:
+    if: github.event.schedule != '17 3 * * 1' && !inputs.refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 스레드 발행
+        env:
+          LIVE: ${{ vars.LIVE }}
+          THREADS_TOKEN_ISSUEPAN: ${{ secrets.THREADS_TOKEN_ISSUEPAN }}
+          THREADS_TOKEN_MONEYSUNBAE: ${{ secrets.THREADS_TOKEN_MONEYSUNBAE }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node post.mjs
+      - name: 상태 저장
+        run: |
+          git config user.name "threads-bot"
+          git config user.email "threads-bot@users.noreply.github.com"
+          git add queue
+          git diff --cached --quiet && exit 0
+          git commit -m "발행 상태 갱신"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+
+  refresh:
+    if: github.event.schedule == '17 3 * * 1' || inputs.refresh
+    runs-on: ubuntu-latest
+    steps:
+      - name: 토큰 연장 (60일 → 다시 60일)
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          REPO: ${{ github.repository }}
+          T_ISSUEPAN: ${{ secrets.THREADS_TOKEN_ISSUEPAN }}
+          T_MONEYSUNBAE: ${{ secrets.THREADS_TOKEN_MONEYSUNBAE }}
+        run: |
+          fail=0
+          for name in ISSUEPAN MONEYSUNBAE; do
+            var="T_$name"; tok="${!var}"
+            [ -z "$tok" ] && continue
+            new=$(curl -s "https://graph.threads.net/refresh_access_token?grant_type=th_refresh_token&access_token=$tok" | jq -r '.access_token // empty')
+            if [ -n "$new" ]; then
+              echo "::add-mask::$new"
+              gh secret set "THREADS_TOKEN_$name" --repo "$REPO" --body "$new" && echo "$name 연장 완료"
+            else
+              echo "$name 연장 실패"; fail=1
+            fi
+          done
+          exit $fail

@@ -1,0 +1,70 @@
+// 노트북에서 매일 실행: 그날 카드와 `스레드용` 글을 발행 대기열에 넣고 GitHub에 올려요.
+// 사용법: node push_threads.mjs issuepan 2026-12-08      (계정 이름은 config.json)
+//         node push_threads.mjs issuepan 2026-12-08 03,07   (고친 카드만 다시 넣기)
+//         --no-push 를 붙이면 파일만 만들고 GitHub에는 안 올려요(확인용)
+import fs from 'fs';
+import path from 'path';
+import { execFileSync } from 'child_process';
+import { fileURLToPath } from 'url';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2).filter(a => !a.startsWith('--'));
+const noPush = process.argv.includes('--no-push');
+const [acc, date, only] = args;
+const config = JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8'));
+const info = config.accounts[acc];
+if (!info || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) {
+  console.error('사용법: node push_threads.mjs <' + Object.keys(config.accounts).join('|') + '> YYYY-MM-DD [03,07]');
+  process.exit(1);
+}
+const local = JSON.parse(fs.readFileSync(path.join(root, 'local.json'), 'utf8')); // 노트북 폴더 경로 (GitHub에 안 올림)
+const src = path.join(local[acc], date);
+const md = fs.readFileSync(path.join(src, '캡션.md'), 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n');
+const year = date.slice(0, 4);
+
+// 예약 시각표: | 01 | 12.08 07:00 | 01_xxx.png | 분위기 |
+const rows = {};
+for (const m of md.matchAll(/^\|\s*(\d{2})\s*\|\s*(\d{1,2})\.(\d{1,2})\s+(\d{1,2}):(\d{2})\s*\|\s*([^|]+?\.png)\s*\|/gm)) {
+  const [, no, mo, d, h, mi, file] = m;
+  rows[no] = { at: `${year}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}T${h.padStart(2, '0')}:${mi}:00+09:00`, file };
+}
+// 스레드 시각: 인스타 시각표(사용자가 직접 올리는 3묶음) 대신 하루에 나눠 둔 thread_slots를 번호 순서대로 써요.
+if (info.thread_slots) {
+  Object.keys(rows).sort().forEach((no, i) => {
+    const slot = info.thread_slots[i];
+    if (slot) rows[no].at = rows[no].at.slice(0, 11) + slot + ':00+09:00';
+  });
+}
+// 스레드용 글: 본문 블록 뒤 "스레드용" 줄 + ``` 블록
+const threads = {};
+for (const m of md.matchAll(/^## (\d{2}) .+?\n```\n[\s\S]*?\n```\s*\n스레드용\s*\n```\n([\s\S]*?)\n```/gm)) threads[m[1]] = m[2].trim();
+
+const outDir = path.join(root, 'queue', acc, date);
+fs.mkdirSync(outDir, { recursive: true });
+const file = path.join(outDir, 'posts.json');
+const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+const byNo = Object.fromEntries(old.map(p => [p.no, p]));
+const warn = [];
+for (const no of Object.keys(rows).sort()) {
+  if (only && !only.split(',').includes(no)) continue;
+  if (byNo[no] && byNo[no].status !== 'wait') { warn.push(`${no}: 이미 ${byNo[no].status} — 그대로 둠`); continue; }
+  const text = threads[no];
+  if (!text) { warn.push(`${no}: 스레드용 글이 없어 건너뜀`); continue; }
+  if ([...text].length > 500) { warn.push(`${no}: 스레드용 글이 500자를 넘어 건너뜀 (${[...text].length}자)`); continue; }
+  const img = `${no}.png`;
+  fs.copyFileSync(path.join(src, rows[no].file), path.join(outDir, img));
+  byNo[no] = { no, at: rows[no].at, image: img, text, status: 'wait' };
+}
+const posts = Object.values(byNo).sort((a, b) => a.no.localeCompare(b.no));
+fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');
+console.log(`${acc} ${date}: 대기 ${posts.filter(p => p.status === 'wait').length}개`);
+for (const p of posts) console.log(`  ${p.no} ${p.at.slice(5, 16).replace('T', ' ')} ${p.status} ${[...p.text].length}자`);
+if (warn.length) console.log('주의:\n  ' + warn.join('\n  '));
+
+if (!noPush) {
+  const git = (...a) => execFileSync('git', a, { cwd: root, stdio: 'inherit' });
+  git('add', 'queue');
+  try { git('commit', '-m', `${acc} ${date} 대기열`); } catch { console.log('바뀐 것 없음'); }
+  git('pull', '--rebase');
+  git('push');
+}

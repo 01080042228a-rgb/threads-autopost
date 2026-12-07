@@ -2,7 +2,7 @@ name: threads-autopost
 
 on:
   schedule:
-    - cron: '*/15 * * * *'   # 15분마다 시각이 된 글 올리기
+    - cron: '7,22,37,52 * * * *'   # 15분마다 시각이 된 글 올리기 (정각·15분 단위는 GitHub이 몰려서 자주 건너뛰어 7분 어긋나게)
     - cron: '17 3 * * 1'     # 월요일 12:17(한국) 토큰 연장
   workflow_dispatch:
     inputs:

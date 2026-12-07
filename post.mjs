@@ -61,7 +61,7 @@ for (const [acc, info] of Object.entries(config.accounts)) {
       if (due > now) continue;
       if (now - due > LATE_LIMIT_MIN * 60000) { p.status = 'late'; changed = true; continue; }
       if (posted >= MAX_PER_RUN) continue;
-      const image = `${RAW}/queue/${acc}/${day}/${encodeURIComponent(p.image)}`;
+      const image = p.image ? `${RAW}/queue/${acc}/${day}/${encodeURIComponent(p.image)}` : '(글만)';
       if (!LIVE) { console.log(`[연습] ${acc} ${day} ${p.no} → ${image} (${p.text.length}자)`); continue; }
       if (!token) { errors.push(`${acc}: 토큰(${info.secret})이 없어요`); break; }
       try {
@@ -70,7 +70,7 @@ for (const [acc, info] of Object.entries(config.accounts)) {
           if (me.username !== info.username) throw new Error(`토큰 계정이 ${me.username}이에요 (기대: ${info.username})`);
         }
         if ([...p.text].length > 500) throw new Error(`글이 500자를 넘어요 (${[...p.text].length}자)`);
-        const c = await call('POST', `${API}/${me.id}/threads`, { media_type: 'IMAGE', image_url: image, text: p.text, ...(p.topic && { topic_tag: p.topic }), access_token: token });
+        const c = await call('POST', `${API}/${me.id}/threads`, { ...(p.image ? { media_type: 'IMAGE', image_url: image } : { media_type: 'TEXT' }), text: p.text, ...(p.topic && { topic_tag: p.topic }), access_token: token });
         let st = 'IN_PROGRESS';
         for (let i = 0; i < 12 && st === 'IN_PROGRESS'; i++) {
           await sleep(5000);

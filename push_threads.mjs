@@ -37,7 +37,11 @@ if (info.thread_slots) {
 }
 // 스레드용 글: 본문 블록 뒤 "스레드용" 줄 + ``` 블록
 const threads = {};
-for (const m of md.matchAll(/^## (\d{2}) .+?\n```\n[\s\S]*?\n```\s*\n스레드용\s*\n```\n([\s\S]*?)\n```/gm)) threads[m[1]] = m[2].trim();
+// 2026-12-08: 카드(## NN) 단위로 잘라서 찾아요 — 스레드용이 없는 카드가 있으면 다음 카드 글이 앞 번호에 붙던 문제 수정
+for (const sec of md.split(/^(?=## \d{2} )/m)) {
+  const m = sec.match(/^## (\d{2}) [\s\S]*?\n스레드용\s*\n```\n([\s\S]*?)\n```/);
+  if (m) threads[m[1]] = m[2].trim();
+}
 
 const outDir = path.join(root, 'queue', acc, date);
 fs.mkdirSync(outDir, { recursive: true });
@@ -57,9 +61,12 @@ for (const no of Object.keys(rows).sort()) {
   const [text, ...replies] = body.split(/\n-{3,}\n/).map(s => s.trim()).filter(Boolean);
   const long = [text, ...replies].find(t => [...t].length > 500);
   if (long) { warn.push(`${no}: 500자를 넘는 칸이 있어 건너뜀 (${[...long].length}자)`); continue; }
-  const img = `${no}.png`;
-  fs.copyFileSync(path.join(src, rows[no].file), path.join(outDir, img));
-  byNo[no] = { no, at: rows[no].at, image: img, text, ...(topic && { topic }), ...(replies.length && { replies }), status: 'wait' };
+  // 2026-12-08 TH7: 정보형(A·B·E·G) 카드만 사진, 이야기·질문형(C·D·F·H)은 글만
+  const tpl = (md.match(new RegExp(`^## ${no} .*\\(템플릿 ([A-H])\\)`, 'm')) || [])[1] || (rows[no].file.match(/^\d{2}_([A-H])_/) || [])[1] || '';
+  const withImg = /[ABEG]/.test(tpl);
+  const img = withImg ? `${no}.png` : '';
+  if (img) fs.copyFileSync(path.join(src, rows[no].file), path.join(outDir, img));
+  byNo[no] = { no, at: rows[no].at, ...(img && { image: img }), text, ...(topic && { topic }), ...(replies.length && { replies }), status: 'wait' };
 }
 const posts = Object.values(byNo).sort((a, b) => a.no.localeCompare(b.no));
 fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');

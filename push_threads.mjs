@@ -57,11 +57,13 @@ for (const no of Object.keys(rows).sort()) {
   // 2026-12-07: 맨 끝 "태그: 재테크" 줄 → 주제 태그(topic_tag), "---" 줄 → 그 아래는 내 답글로 이어 쓰기
   // 2026-12-08 사용자 결정: 주제 태그는 달지 않아요("태그:" 줄이 남아 있어도 버려요). 사진은 기본 없음(글만).
   //   인스타 카드 사진은 쓰지 않고, 필요할 때만 블록 끝에 "사진: 파일명" 줄 → <날짜>\스레드사진\파일명(상업적 이용 무료 사진)을 붙여요.
-  let body = raw, photo = '';
+  // 2026-12-08 사용자 요청: 검토 페이지에서 예약 시간을 바꾸면 블록 끝에 "시간: HH:MM" 줄이 생겨요 → thread_slots 대신 그 시간
+  let body = raw, photo = '', at = rows[no].at;
   for (;;) {
-    const tm = body.match(/\n\s*(태그|사진):\s*(\S.*?)\s*$/);
+    const tm = body.match(/\n\s*(태그|사진|시간):\s*(\S.*?)\s*$/);
     if (!tm) break;
     if (tm[1] === '사진') photo = tm[2];
+    if (tm[1] === '시간' && /^\d{1,2}:\d{2}$/.test(tm[2])) at = at.slice(0, 11) + tm[2].padStart(5, '0') + ':00+09:00';
     body = body.slice(0, tm.index);
   }
   const [text, ...replies] = body.split(/\n-{3,}\n/).map(s => s.trim()).filter(Boolean);
@@ -74,7 +76,7 @@ for (const no of Object.keys(rows).sort()) {
     img = `${no}${path.extname(photo).toLowerCase() || '.jpg'}`;
     fs.copyFileSync(from, path.join(outDir, img));
   }
-  byNo[no] = { no, at: rows[no].at, ...(img && { image: img }), text, ...(replies.length && { replies }), status: 'wait' };
+  byNo[no] = { no, at,...(img && { image: img }), text, ...(replies.length && { replies }), status: 'wait' };
 }
 const posts = Object.values(byNo).sort((a, b) => a.no.localeCompare(b.no));
 fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');

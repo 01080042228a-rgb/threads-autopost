@@ -55,18 +55,26 @@ for (const no of Object.keys(rows).sort()) {
   const raw = threads[no];
   if (!raw) { warn.push(`${no}: 스레드용 글이 없어 건너뜀`); continue; }
   // 2026-12-07: 맨 끝 "태그: 재테크" 줄 → 주제 태그(topic_tag), "---" 줄 → 그 아래는 내 답글로 이어 쓰기
-  let body = raw, topic = '';
-  const tm = body.match(/\n\s*태그:\s*#?(\S+)\s*$/);
-  if (tm) { topic = tm[1]; body = body.slice(0, tm.index); }
+  // 2026-12-08 사용자 결정: 주제 태그는 달지 않아요("태그:" 줄이 남아 있어도 버려요). 사진은 기본 없음(글만).
+  //   인스타 카드 사진은 쓰지 않고, 필요할 때만 블록 끝에 "사진: 파일명" 줄 → <날짜>\스레드사진\파일명(상업적 이용 무료 사진)을 붙여요.
+  let body = raw, photo = '';
+  for (;;) {
+    const tm = body.match(/\n\s*(태그|사진):\s*(\S.*?)\s*$/);
+    if (!tm) break;
+    if (tm[1] === '사진') photo = tm[2];
+    body = body.slice(0, tm.index);
+  }
   const [text, ...replies] = body.split(/\n-{3,}\n/).map(s => s.trim()).filter(Boolean);
   const long = [text, ...replies].find(t => [...t].length > 500);
   if (long) { warn.push(`${no}: 500자를 넘는 칸이 있어 건너뜀 (${[...long].length}자)`); continue; }
-  // 2026-12-08 TH7: 정보형(A·B·E·G) 카드만 사진, 이야기·질문형(C·D·F·H)은 글만
-  const tpl = (md.match(new RegExp(`^## ${no} .*\\(템플릿 ([A-H])\\)`, 'm')) || [])[1] || (rows[no].file.match(/^\d{2}_([A-H])_/) || [])[1] || '';
-  const withImg = /[ABEG]/.test(tpl);
-  const img = withImg ? `${no}.png` : '';
-  if (img) fs.copyFileSync(path.join(src, rows[no].file), path.join(outDir, img));
-  byNo[no] = { no, at: rows[no].at, ...(img && { image: img }), text, ...(topic && { topic }), ...(replies.length && { replies }), status: 'wait' };
+  let img = '';
+  if (photo) {
+    const from = path.join(src, '스레드사진', photo);
+    if (!fs.existsSync(from)) { warn.push(`${no}: 사진 파일이 없어 건너뜀 (${from})`); continue; }
+    img = `${no}${path.extname(photo).toLowerCase() || '.jpg'}`;
+    fs.copyFileSync(from, path.join(outDir, img));
+  }
+  byNo[no] = { no, at: rows[no].at, ...(img && { image: img }), text, ...(replies.length && { replies }), status: 'wait' };
 }
 const posts = Object.values(byNo).sort((a, b) => a.no.localeCompare(b.no));
 fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');

@@ -70,7 +70,7 @@ for (const [acc, info] of Object.entries(config.accounts)) {
           if (me.username !== info.username) throw new Error(`토큰 계정이 ${me.username}이에요 (기대: ${info.username})`);
         }
         if ([...p.text].length > 500) throw new Error(`글이 500자를 넘어요 (${[...p.text].length}자)`);
-        const c = await call('POST', `${API}/${me.id}/threads`, { media_type: 'IMAGE', image_url: image, text: p.text, access_token: token });
+        const c = await call('POST', `${API}/${me.id}/threads`, { media_type: 'IMAGE', image_url: image, text: p.text, ...(p.topic && { topic_tag: p.topic }), access_token: token });
         let st = 'IN_PROGRESS';
         for (let i = 0; i < 12 && st === 'IN_PROGRESS'; i++) {
           await sleep(5000);
@@ -81,6 +81,17 @@ for (const [acc, info] of Object.entries(config.accounts)) {
         const pub = await call('POST', `${API}/${me.id}/threads_publish`, { creation_id: c.id, access_token: token });
         const link = await call('GET', `${API}/${pub.id}`, { fields: 'permalink', access_token: token }).catch(() => ({}));
         Object.assign(p, { status: 'done', id: pub.id, permalink: link.permalink || '', posted_at: new Date().toISOString() });
+        // 답글 이어쓰기 (push_threads가 "---"로 나눈 칸). 실패해도 본글은 done으로 두고 알림만 보내요.
+        let parent = pub.id;
+        for (const [i, r] of (p.replies || []).entries()) {
+          try {
+            await sleep(3000);
+            const rc = await call('POST', `${API}/${me.id}/threads`, { media_type: 'TEXT', text: r, reply_to_id: parent, access_token: token });
+            await sleep(3000);
+            const rp = await call('POST', `${API}/${me.id}/threads_publish`, { creation_id: rc.id, access_token: token });
+            parent = rp.id;
+          } catch (e) { errors.push(`${acc} ${day} ${p.no} 답글 ${i + 1}: ${String(e.message).slice(0, 200)}`); break; }
+        }
         posted++;
         console.log(`올림 ${acc} ${day} ${p.no} ${p.permalink || pub.id}`);
       } catch (e) {

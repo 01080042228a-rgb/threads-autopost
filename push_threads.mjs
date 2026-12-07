@@ -48,12 +48,18 @@ const warn = [];
 for (const no of Object.keys(rows).sort()) {
   if (only && !only.split(',').includes(no)) continue;
   if (byNo[no] && byNo[no].status !== 'wait') { warn.push(`${no}: 이미 ${byNo[no].status} — 그대로 둠`); continue; }
-  const text = threads[no];
-  if (!text) { warn.push(`${no}: 스레드용 글이 없어 건너뜀`); continue; }
-  if ([...text].length > 500) { warn.push(`${no}: 스레드용 글이 500자를 넘어 건너뜀 (${[...text].length}자)`); continue; }
+  const raw = threads[no];
+  if (!raw) { warn.push(`${no}: 스레드용 글이 없어 건너뜀`); continue; }
+  // 2026-12-07: 맨 끝 "태그: 재테크" 줄 → 주제 태그(topic_tag), "---" 줄 → 그 아래는 내 답글로 이어 쓰기
+  let body = raw, topic = '';
+  const tm = body.match(/\n\s*태그:\s*#?(\S+)\s*$/);
+  if (tm) { topic = tm[1]; body = body.slice(0, tm.index); }
+  const [text, ...replies] = body.split(/\n-{3,}\n/).map(s => s.trim()).filter(Boolean);
+  const long = [text, ...replies].find(t => [...t].length > 500);
+  if (long) { warn.push(`${no}: 500자를 넘는 칸이 있어 건너뜀 (${[...long].length}자)`); continue; }
   const img = `${no}.png`;
   fs.copyFileSync(path.join(src, rows[no].file), path.join(outDir, img));
-  byNo[no] = { no, at: rows[no].at, image: img, text, status: 'wait' };
+  byNo[no] = { no, at: rows[no].at, image: img, text, ...(topic && { topic }), ...(replies.length && { replies }), status: 'wait' };
 }
 const posts = Object.values(byNo).sort((a, b) => a.no.localeCompare(b.no));
 fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');

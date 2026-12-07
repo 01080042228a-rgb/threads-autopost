@@ -71,9 +71,10 @@ for (const no of Object.keys(rows).sort()) {
   if (long) { warn.push(`${no}: 500자를 넘는 칸이 있어 건너뜀 (${[...long].length}자)`); continue; }
   let img = '';
   if (photo) {
-    const from = path.join(src, '스레드사진', photo);
+    // "사진: 카드" → 그날 인스타 카드 사진을 그대로 써요 (2026-12-08 사용자 요청: 검토 페이지에서 '인스타 카드로' 선택)
+    const from = photo === '카드' ? path.join(src, rows[no].file) : path.join(src, '스레드사진', photo);
     if (!fs.existsSync(from)) { warn.push(`${no}: 사진 파일이 없어 건너뜀 (${from})`); continue; }
-    img = `${no}${path.extname(photo).toLowerCase() || '.jpg'}`;
+    img = `${no}${path.extname(from).toLowerCase() || '.jpg'}`;
     fs.copyFileSync(from, path.join(outDir, img));
   }
   byNo[no] = { no, at,...(img && { image: img }), text, ...(replies.length && { replies }), status: 'wait' };

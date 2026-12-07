@@ -26,6 +26,22 @@ async function notify(msg) {
   await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: 'POST', body: new URLSearchParams({ chat_id: c, text: msg }) }).catch(() => {});
 }
 
+// 점검 모드: 토큰마다 계정 이름만 확인하고 끝 (아무것도 올리지 않음)
+if (process.env.CHECK === '1') {
+  let bad = 0;
+  for (const [acc, info] of Object.entries(config.accounts)) {
+    const token = process.env[info.secret];
+    if (!token) { console.log(`${acc}: 토큰 없음`); bad++; continue; }
+    try {
+      const me = await call('GET', `${API}/me`, { fields: 'id,username', access_token: token });
+      const ok = me.username === info.username;
+      console.log(`${acc}: ${me.username} ${ok ? '✅ 맞음' : `❌ 기대 ${info.username}`}`);
+      if (!ok) bad++;
+    } catch (e) { console.log(`${acc}: ❌ ${e.message}`); bad++; }
+  }
+  process.exit(bad ? 1 : 0);
+}
+
 const now = Date.now();
 let posted = 0;
 const errors = [];

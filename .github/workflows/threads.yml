@@ -10,6 +10,10 @@ on:
         description: '토큰 연장만 하기'
         type: boolean
         default: false
+      check:
+        description: '토큰 계정 확인만 하기 (아무것도 안 올림)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -31,6 +35,7 @@ jobs:
       - name: 스레드 발행
         env:
           LIVE: ${{ vars.LIVE }}
+          CHECK: ${{ inputs.check && '1' || '' }}
           THREADS_TOKEN_ISSUEPAN: ${{ secrets.THREADS_TOKEN_ISSUEPAN }}
           THREADS_TOKEN_MONEYSUNBAE: ${{ secrets.THREADS_TOKEN_MONEYSUNBAE }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

@@ -110,7 +110,8 @@ for (const [acc, info] of Object.entries(config.accounts)) {
 }
 if (LIVE) await replies();
 console.log(LIVE ? `완료: ${posted}개 올림` : '연습 모드(LIVE≠1): 아무것도 올리지 않았어요');
-if (done.length) await notify(`✅ 스레드 올라감\n${done.join('\n')}`);
+// 2026-12-09 사용자 결정(텔레그램 알림 줄이기): "✅ 올라감" 성공 알림은 보내지 않고, 실패·지연(⚠️)만 보내요
+if (done.length) console.log(`올라감\n${done.join('\n')}`);
 if (errors.length) {
   console.error(errors.join('\n'));
   await notify(`⚠️ 스레드 자동 발행 문제\n${errors.join('\n')}`);
@@ -175,5 +176,6 @@ async function replies() {
     }
     if (added) { fs.writeFileSync(cf, JSON.stringify(known, null, 2) + '\n'); newCount.push(`${info.username} ${added}개`); }
   }
-  if (newCount.length) await notify(`💬 스레드 새 댓글: ${newCount.join(', ')}\nClaude 채팅에서 "댓글 답글 초안"이라고 하면 초안을 써 드려요.`);
+  // 2026-12-09 사용자 결정(텔레그램 알림 줄이기): 새 댓글 알림은 보내지 않아요. 13:00 답글 초안 알림에서 한 번에 봐요
+  if (newCount.length) console.log(`새 댓글: ${newCount.join(', ')}`);
 }

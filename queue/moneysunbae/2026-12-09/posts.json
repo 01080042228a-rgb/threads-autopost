@@ -7,8 +7,8 @@
     "replies": [
       "· 미리보기: 홈택스, 12월 18일까지\n· 연금저축 600만 원, IRP 합쳐 900만 원 한도\n· 카드 공제도 2026년 12월 31일 사용분까지"
     ],
-    "status": "wait",
-    "tries": 2,
+    "status": "error",
+    "tries": 3,
     "error": "API access blocked."
   },
   {

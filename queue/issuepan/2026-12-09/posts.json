@@ -13,7 +13,9 @@
     "at": "2026-12-09T06:30:00+09:00",
     "image": "05.png",
     "text": "30초반 결혼해서 빚이 1년 새 37% 늘어나는데\n어케 결혼함...?",
-    "status": "wait"
+    "status": "wait",
+    "tries": 1,
+    "error": "API access blocked."
   },
   {
     "no": "06",

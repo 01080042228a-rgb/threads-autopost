@@ -42,7 +42,9 @@
     "replies": [
       "슈퍼 엘니뇨 이번달부터 1월 사이 정점이고\n3월까지 거의 100% 이어진다 보면됨.."
     ],
-    "status": "wait"
+    "status": "wait",
+    "tries": 1,
+    "error": "API access blocked."
   },
   {
     "no": "10",

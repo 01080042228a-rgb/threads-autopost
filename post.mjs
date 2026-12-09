@@ -48,6 +48,16 @@ const errors = [];
 const done = [];
 const BLOCK_RE = /API access blocked|access token|OAuth|session has expired|has not authorized/i;
 const blocked = new Set();
+const moved = [];
+// 그날(day=YYYY-MM-DD, KST) 슬롯 중 지금 이후이고, 같은 계정 그날 글(wait·done)이 안 쓰는 첫 시각
+function nextFreeSlot(slots, day, posts) {
+  const used = new Set(posts.filter(q => q.status === 'wait' || q.status === 'done').map(q => String(q.at).slice(11, 16)));
+  for (const t of [...slots].sort()) {
+    const iso = `${day}T${t}:00+09:00`;
+    if (Date.parse(iso) >= now && !used.has(t)) return iso;
+  }
+  return null;
+}
 for (const [acc, info] of Object.entries(config.accounts)) {
   const dir = path.join('queue', acc);
   if (!fs.existsSync(dir)) continue;
@@ -62,7 +72,12 @@ for (const [acc, info] of Object.entries(config.accounts)) {
       if (p.status !== 'wait') continue;
       const due = Date.parse(p.at);
       if (due > now) continue;
-      if (now - due > LATE_LIMIT_MIN * 60000) { p.status = 'late'; changed = true; errors.push(`${acc} ${day} ${p.no}: 예정 시각보다 3시간 넘게 늦어서 안 올렸어요(late)`); continue; }
+      if (now - due > LATE_LIMIT_MIN * 60000) {
+        // 2026-12-10 사용자 결정("전부 적용"): 3시간 넘게 밀린 글은 버리지 않고 그날 남은 빈 슬롯으로 다시 잡아요. 빈 슬롯이 없을 때만 late.
+        const slot = nextFreeSlot(info.thread_slots || [], day, posts);
+        if (slot) { const from = p.at; p.rescheduled_from = p.rescheduled_from || from; p.at = slot; changed = true; moved.push(`${info.username} ${p.no}: ${from.slice(11, 16)} → ${slot.slice(11, 16)}`); continue; }
+        p.status = 'late'; changed = true; errors.push(`${acc} ${day} ${p.no}: 예정 시각보다 3시간 넘게 늦었고 오늘 남은 빈 시간이 없어서 안 올렸어요(late)`); continue;
+      }
       if (posted >= MAX_PER_RUN) continue;
       const image = p.image ? `${RAW}/queue/${acc}/${day}/${encodeURIComponent(p.image)}` : '(글만)';
       if (!LIVE) { console.log(`[연습] ${acc} ${day} ${p.no} → ${image} (${p.text.length}자)`); continue; }
@@ -124,7 +139,7 @@ if (LIVE && !blocked.size) await replies();
     if (!st.notifiedAt || Date.now() - Date.parse(st.notifiedAt) > 2 * 3600000) {
       await notify(`🚫 스레드 발행이 Meta에서 막혔어요 (${[...blocked].join(', ')})
 글은 그대로 대기 중이에요. 폰이나 PC에서 developers.facebook.com 에 로그인해 '확인'을 통과하면 15분 안에 자동으로 올라가요.
-(3시간 넘게 지난 글은 late로 빠져요)`);
+(3시간 넘게 밀린 글은 그날 남은 빈 시간으로 자동으로 다시 잡혀요)`);
       st.notifiedAt = new Date().toISOString(); ch = true;
     }
   } else if (LIVE && st.since) {
@@ -136,6 +151,10 @@ if (LIVE && !blocked.size) await replies();
 console.log(LIVE ? `완료: ${posted}개 올림` : '연습 모드(LIVE≠1): 아무것도 올리지 않았어요');
 // 2026-12-09 사용자 결정(텔레그램 알림 줄이기): "✅ 올라감" 성공 알림은 보내지 않고, 실패·지연(⚠️)만 보내요
 if (done.length) console.log(`올라감\n${done.join('\n')}`);
+if (moved.length) {
+  console.log(`다시 잡음\n${moved.join('\n')}`);
+  await notify(`🔁 시간을 놓친 스레드를 오늘 빈 시간으로 다시 잡았어요\n${moved.join('\n')}`);
+}
 if (errors.length) {
   console.error(errors.join('\n'));
   await notify(`⚠️ 스레드 자동 발행 문제\n${errors.join('\n')}`);

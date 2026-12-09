@@ -46,6 +46,8 @@ const now = Date.now();
 let posted = 0;
 const errors = [];
 const done = [];
+const BLOCK_RE = /API access blocked|access token|OAuth|session has expired|has not authorized/i;
+const blocked = new Set();
 for (const [acc, info] of Object.entries(config.accounts)) {
   const dir = path.join('queue', acc);
   if (!fs.existsSync(dir)) continue;
@@ -97,6 +99,9 @@ for (const [acc, info] of Object.entries(config.accounts)) {
         console.log(`올림 ${acc} ${day} ${p.no} ${p.permalink || pub.id}`);
         done.push(`${info.username} ${p.no} ${p.permalink || ''}`);
       } catch (e) {
+        // 2026-12-09: 계정·앱 단위 차단("API access blocked", 토큰 만료 등)은 글 탓이 아니라서 횟수를 세지 않고 wait로 둬요.
+        // 사용자가 developers.facebook.com에 로그인해 확인을 통과하면 다음 실행에서 자동으로 올라가요(3시간 안).
+        if (BLOCK_RE.test(e.message)) { blocked.add(acc); console.error(`${acc}: 계정 차단 — ${e.message}`); break; }
         p.tries = (p.tries || 0) + 1;
         if (p.tries >= 3) p.status = 'error';
         p.error = String(e.message).slice(0, 300);
@@ -108,7 +113,26 @@ for (const [acc, info] of Object.entries(config.accounts)) {
     if (changed) fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');
   }
 }
-if (LIVE) await replies();
+if (LIVE && !blocked.size) await replies();
+// 차단 알림: 같은 차단은 2시간에 한 번만 (15분마다 알림 폭탄 방지). 풀리면 "풀림" 한 번
+{
+  const sf = path.join('queue', 'block_state.json'); // queue 안에 둬야 워크플로가 커밋해요
+  const st = fs.existsSync(sf) ? JSON.parse(fs.readFileSync(sf, 'utf8')) : {};
+  let ch = false;
+  if (blocked.size) {
+    if (!st.since) { st.since = new Date().toISOString(); ch = true; }
+    if (!st.notifiedAt || Date.now() - Date.parse(st.notifiedAt) > 2 * 3600000) {
+      await notify(`🚫 스레드 발행이 Meta에서 막혔어요 (${[...blocked].join(', ')})
+글은 그대로 대기 중이에요. 폰이나 PC에서 developers.facebook.com 에 로그인해 '확인'을 통과하면 15분 안에 자동으로 올라가요.
+(3시간 넘게 지난 글은 late로 빠져요)`);
+      st.notifiedAt = new Date().toISOString(); ch = true;
+    }
+  } else if (LIVE && st.since) {
+    await notify(`✅ 스레드 발행 차단이 풀렸어요. 대기 중이던 글을 올리고 있어요.`);
+    for (const k of Object.keys(st)) delete st[k]; ch = true;
+  }
+  if (ch) fs.writeFileSync(sf, JSON.stringify(st, null, 2) + '\n');
+}
 console.log(LIVE ? `완료: ${posted}개 올림` : '연습 모드(LIVE≠1): 아무것도 올리지 않았어요');
 // 2026-12-09 사용자 결정(텔레그램 알림 줄이기): "✅ 올라감" 성공 알림은 보내지 않고, 실패·지연(⚠️)만 보내요
 if (done.length) console.log(`올라감\n${done.join('\n')}`);

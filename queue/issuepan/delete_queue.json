@@ -2,10 +2,11 @@
   {
     "id": "1",
     "reason": "권한 시험: 없는 글 id — 권한 오류가 아닌 \"없는 글\" 오류가 나야 정상",
-    "status": "wait",
+    "status": "test_ok",
     "test": true,
     "added_at": "2026-12-10T23:42:16.515Z",
     "tries": 1,
-    "error": "Unsupported delete request. Object with ID '1' does not exist, cannot be loaded due to missing permissions, or does not support this operation"
+    "error": "Unsupported delete request. Object with ID '1' does not exist, cannot be loaded due to missing permissions, or does not support this operation",
+    "result": "권한 통과 (예전엔 Application does not have permission)"
   }
 ]

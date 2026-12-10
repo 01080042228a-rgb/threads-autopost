@@ -3,10 +3,10 @@
     "id": "18350833099248727",
     "permalink": "https://www.threads.com/@money.sunbae/post/DgyOyjaid2s",
     "reason": "12-11 01 고치기 전 문구 원본 — 수정본(01r) 재게시, 2026-12-11 사용자 승인 \"넣었어, 원본 지워\"",
-    "status": "hold",
+    "status": "done_by_user",
     "added_at": "2026-12-10T23:08:57.395Z",
     "tries": 0,
     "error": "Application does not have permission for this action",
-    "hold_reason": "토큰 생성기가 threads_delete 범위를 주지 않음 — OAuth 방식 결정 대기"
+    "deleted_at": "2026-12-10T23:32:07.787Z"
   }
 ]

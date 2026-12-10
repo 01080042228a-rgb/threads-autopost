@@ -8,5 +8,12 @@
     "tries": 0,
     "error": "Application does not have permission for this action",
     "deleted_at": "2026-12-10T23:32:07.787Z"
+  },
+  {
+    "id": "1",
+    "reason": "권한 시험: 없는 글 id — 권한 오류가 아닌 \"없는 글\" 오류가 나야 정상",
+    "status": "wait",
+    "test": true,
+    "added_at": "2026-12-10T23:42:16.513Z"
   }
 ]

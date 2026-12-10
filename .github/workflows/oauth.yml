@@ -1,0 +1,54 @@
+# 스레드 OAuth 토큰 받기 (2026-12-11 사용자 결정 "API 권한으로")
+# 대시보드 토큰 생성기는 threads_delete를 안 넣어 줘서, 권한을 직접 지정해 허락받은 코드로 토큰을 만들어요.
+# 사용자: THREADS_APP_SECRET(한 번), THREADS_OAUTH_CODE(계정마다 허락 뒤 코드)를 Secrets에 넣어요.
+# Claude: oauth_request.txt를 바꿔 push → 이 워크플로가 코드를 장기 토큰으로 바꾸고,
+#         토큰 주인(@username)에 맞는 THREADS_TOKEN_<계정> 비밀값을 덮어써요. 토큰·코드는 로그에 남기지 않아요.
+name: threads-oauth
+on:
+  push:
+    paths: [oauth_request.txt]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exchange:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 코드 → 장기 토큰 → 비밀값 저장
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          REPO: ${{ github.repository }}
+          APP_ID: '2730213040732218'
+          APP_SECRET: ${{ secrets.THREADS_APP_SECRET }}
+          CODE_RAW: ${{ secrets.THREADS_OAUTH_CODE }}
+          REDIRECT: https://github.com/01080042228a-rgb/threads-autopost
+        run: |
+          set -euo pipefail
+          [ -n "$APP_SECRET" ] || { echo "THREADS_APP_SECRET 비밀값이 없어요"; exit 1; }
+          [ -n "$CODE_RAW" ] || { echo "THREADS_OAUTH_CODE 비밀값이 없어요"; exit 1; }
+          # 주소 전체를 붙여 넣었어도 code= 부분만 쓰고 끝의 #_ 는 떼요
+          code="$CODE_RAW"
+          case "$code" in *code=*) code="${code#*code=}"; code="${code%%&*}";; esac
+          code="${code%%#*}"
+          echo "::add-mask::$code"
+          short=$(curl -s -X POST https://graph.threads.net/oauth/access_token \
+            --data-urlencode "client_id=$APP_ID" --data-urlencode "client_secret=$APP_SECRET" \
+            --data-urlencode "grant_type=authorization_code" --data-urlencode "redirect_uri=$REDIRECT" \
+            --data-urlencode "code=$code")
+          st=$(echo "$short" | jq -r '.access_token // empty')
+          [ -n "$st" ] || { echo "코드 교환 실패: $(echo "$short" | jq -c '.error // .' | head -c 300)"; exit 1; }
+          echo "::add-mask::$st"
+          long=$(curl -s -G https://graph.threads.net/access_token \
+            --data-urlencode "grant_type=th_exchange_token" --data-urlencode "client_secret=$APP_SECRET" \
+            --data-urlencode "access_token=$st")
+          lt=$(echo "$long" | jq -r '.access_token // empty')
+          [ -n "$lt" ] || { echo "장기 토큰 교환 실패: $(echo "$long" | jq -c '.error // .' | head -c 300)"; exit 1; }
+          echo "::add-mask::$lt"
+          user=$(curl -s -G https://graph.threads.net/v1.0/me --data-urlencode "fields=username" --data-urlencode "access_token=$lt" | jq -r '.username // empty')
+          case "$user" in
+            issuepan.kr) name=ISSUEPAN ;;
+            money.sunbae) name=MONEYSUNBAE ;;
+            *) echo "모르는 계정이에요: $user"; exit 1 ;;
+          esac
+          gh secret set "THREADS_TOKEN_$name" --repo "$REPO" --body "$lt"
+          echo "$user → THREADS_TOKEN_$name 저장 완료 (삭제 권한 포함 토큰)"

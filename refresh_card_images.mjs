@@ -9,6 +9,11 @@ import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+
+// 스레드용 카드 사진은 위아래 단색 띠를 줄여서 넣어요 (2026-12-11 사용자 요청, crop_thread.ps1)
+function cropForThreads(from, to) {
+  execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'crop_thread.ps1'), '-In', from, '-Out', to], { stdio: 'pipe' });
+}
 const noPush = process.argv.includes('--no-push');
 let dates = process.argv.slice(2).filter(a => /^\d{4}-\d{2}-\d{2}$/.test(a));
 if (!dates.length) {
@@ -34,8 +39,9 @@ for (const acc of Object.keys(local)) for (const date of dates) {
     if (p.status !== 'wait' || !p.image || !usesCard[p.no] || !files[p.no]) continue;
     const from = path.join(src, files[p.no]), to = path.join(qDir, p.image);
     if (!fs.existsSync(from)) continue;
-    if (fs.existsSync(to) && fs.readFileSync(from).equals(fs.readFileSync(to))) continue;
-    fs.copyFileSync(from, to); changed.push(`${acc} ${date} ${p.no}`);
+    const tmp = to + '.tmp.png'; cropForThreads(from, tmp);
+    if (fs.existsSync(to) && fs.readFileSync(tmp).equals(fs.readFileSync(to))) { fs.unlinkSync(tmp); continue; }
+    fs.renameSync(tmp, to); changed.push(`${acc} ${date} ${p.no}`);
   }
 }
 

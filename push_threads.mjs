@@ -8,6 +8,11 @@ import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+
+// 스레드용 카드 사진은 위아래 단색 띠를 줄여서 넣어요 (2026-12-11 사용자 요청, crop_thread.ps1)
+function cropForThreads(from, to) {
+  execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'crop_thread.ps1'), '-In', from, '-Out', to], { stdio: 'pipe' });
+}
 const args = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const noPush = process.argv.includes('--no-push');
 const [acc, date, only] = args;
@@ -75,7 +80,7 @@ for (const no of Object.keys(rows).sort()) {
     const from = photo === '카드' ? path.join(src, rows[no].file) : path.join(src, '스레드사진', photo);
     if (!fs.existsSync(from)) { warn.push(`${no}: 사진 파일이 없어 건너뜀 (${from})`); continue; }
     img = `${no}${path.extname(from).toLowerCase() || '.jpg'}`;
-    fs.copyFileSync(from, path.join(outDir, img));
+    if (photo === '카드') cropForThreads(from, path.join(outDir, img)); else fs.copyFileSync(from, path.join(outDir, img));
   }
   byNo[no] = { no, at,...(img && { image: img }), text, ...(replies.length && { replies }), status: 'wait' };
 }

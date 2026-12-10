@@ -14,7 +14,7 @@ const config = JSON.parse(fs.readFileSync('config.json', 'utf8'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function call(method, url, params) {
   const body = method === 'POST' ? new URLSearchParams(params) : undefined;
-  const u = method === 'GET' ? `${url}?${new URLSearchParams(params)}` : url;
+  const u = method === 'GET' || method === 'DELETE' ? `${url}?${new URLSearchParams(params)}` : url;
   const r = await fetch(u, { method, body });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error(j.error?.message || `HTTP ${r.status}`);
@@ -129,6 +129,7 @@ for (const [acc, info] of Object.entries(config.accounts)) {
   }
 }
 if (LIVE && !blocked.size) await replies();
+if (LIVE && !blocked.size) await deletes();
 // 차단 알림: 같은 차단은 2시간에 한 번만 (15분마다 알림 폭탄 방지). 풀리면 "풀림" 한 번
 {
   const sf = path.join('queue', 'block_state.json'); // queue 안에 둬야 워크플로가 커밋해요
@@ -221,4 +222,35 @@ async function replies() {
   }
   // 2026-12-09 사용자 결정(텔레그램 알림 줄이기): 새 댓글 알림은 보내지 않아요. 13:00 답글 초안 알림에서 한 번에 봐요
   if (newCount.length) console.log(`새 댓글: ${newCount.join(', ')}`);
+}
+
+// ── 글 삭제 (2026-12-11 사용자 결정 "삭제 권한도 새로 받아") ──
+// queue/<계정>/delete_queue.json 의 status wait 항목({id, permalink, reason})을 지워요.
+// Claude가 사용자 승인 뒤에만 넣어요. 필요한 권한: threads_delete. 지운 건 텔레그램으로 알려요.
+async function deletes() {
+  const gone = [];
+  for (const [acc, info] of Object.entries(config.accounts)) {
+    const token = process.env[info.secret];
+    const qf = path.join('queue', acc, 'delete_queue.json');
+    if (!token || !fs.existsSync(qf)) continue;
+    const q = JSON.parse(fs.readFileSync(qf, 'utf8'));
+    const todo = q.filter(d => d.status === 'wait');
+    if (!todo.length) continue;
+    try {
+      const me = await call('GET', `${API}/me`, { fields: 'id,username', access_token: token });
+      if (me.username !== info.username) { errors.push(`${acc} 삭제: 토큰 계정이 ${me.username}이에요`); continue; }
+    } catch (e) { errors.push(`${acc} 삭제: ${e.message}`); continue; }
+    for (const d of todo) {
+      try {
+        await call('DELETE', `${API}/${d.id}`, { access_token: token });
+        Object.assign(d, { status: 'done', deleted_at: new Date().toISOString() });
+        gone.push(`${info.username}: ${d.permalink || d.id}`);
+      } catch (e) {
+        d.tries = (d.tries || 0) + 1; if (d.tries >= 3) d.status = 'error';
+        d.error = String(e.message).slice(0, 200); errors.push(`${acc} 삭제(${d.id}): ${d.error}`);
+      }
+    }
+    fs.writeFileSync(qf, JSON.stringify(q, null, 2) + '\n');
+  }
+  if (gone.length) await notify(`🗑️ 스레드 글을 지웠어요\n${gone.join('\n')}`);
 }

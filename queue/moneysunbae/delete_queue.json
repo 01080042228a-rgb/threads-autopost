@@ -3,9 +3,10 @@
     "id": "18350833099248727",
     "permalink": "https://www.threads.com/@money.sunbae/post/DgyOyjaid2s",
     "reason": "12-11 01 고치기 전 문구 원본 — 수정본(01r) 재게시, 2026-12-11 사용자 승인 \"넣었어, 원본 지워\"",
-    "status": "wait",
+    "status": "hold",
     "added_at": "2026-12-10T23:08:57.395Z",
-    "tries": 1,
-    "error": "Application does not have permission for this action"
+    "tries": 0,
+    "error": "Application does not have permission for this action",
+    "hold_reason": "머니선배 토큰을 새로 받을 때까지 대기 (옛 토큰엔 삭제 권한 없음)"
   }
 ]

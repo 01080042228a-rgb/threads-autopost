@@ -4,6 +4,8 @@
     "reason": "권한 시험: 없는 글 id — 권한 오류가 아닌 \"없는 글\" 오류가 나야 정상",
     "status": "wait",
     "test": true,
-    "added_at": "2026-12-10T23:42:16.515Z"
+    "added_at": "2026-12-10T23:42:16.515Z",
+    "tries": 1,
+    "error": "Unsupported delete request. Object with ID '1' does not exist, cannot be loaded due to missing permissions, or does not support this operation"
   }
 ]

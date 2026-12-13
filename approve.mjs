@@ -7,7 +7,7 @@ import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const NAMES = { 머니선배: 'moneysunbae', 머니: 'moneysunbae', moneysunbae: 'moneysunbae', 이슈판: 'issuepan', 이슈: 'issuepan', issuepan: 'issuepan' };
+const NAMES = { 머니선배: 'moneysunbae', 머니: 'moneysunbae', moneysunbae: 'moneysunbae', 이슈판: 'issuepan', 이슈: 'issuepan', issuepan: 'issuepan', PawPick: 'pawpick', 포픽: 'pawpick', pawpick: 'pawpick' };
 const [date, ...picks] = process.argv.slice(2);
 if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !picks.length) {
   console.error('사용법: node approve.mjs YYYY-MM-DD 머니선배=전부 이슈판=01,07');

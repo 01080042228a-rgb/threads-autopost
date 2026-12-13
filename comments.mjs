@@ -13,16 +13,21 @@ import { fileURLToPath } from 'url';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const git = (...a) => execFileSync('git', a, { cwd: root, stdio: 'inherit' });
 const config = JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8'));
-const NAME = { moneysunbae: '머니선배', issuepan: '이슈판' };
+const NAME = { moneysunbae: '머니선배', issuepan: '이슈판', pawpick: 'PawPick' };
 const [cmd, arg] = process.argv.slice(2);
 const read = f => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : []);
 const write = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2) + '\n');
-const draftFile = path.join(root, 'replies_draft.json');
+// 2026-12-13 PawPick 추가: own_review 계정(PawPick)은 자기 검토 페이지에서 따로 다뤄요.
+//   node comments.mjs list            → own_review 아닌 계정만(머니선배·이슈판, 예전과 같음)
+//   node comments.mjs list pawpick    → 이름 준 계정만
+//   REPLIES_DRAFT=<파일> 이면 그 답글 초안 파일을 써요(PawPick\review\replies_draft.json)
+const draftFile = process.env.REPLIES_DRAFT || path.join(root, 'replies_draft.json');
 
 if (cmd === 'list') {
   git('pull', '--rebase', '-q');
   const out = [];
-  for (const acc of Object.keys(config.accounts)) {
+  const want = process.argv.slice(3);
+  for (const acc of Object.keys(config.accounts).filter(a => want.length ? want.includes(a) : !config.accounts[a].own_review)) {
     for (const c of read(path.join(root, 'queue', acc, 'comments.json')).filter(c => c.status === 'new'))
       out.push({ acc, comment_id: c.id, to: c.username, comment: c.text, post_text: c.post_text, post: `${c.post_day} ${c.post_no}`, at: c.timestamp });
   }

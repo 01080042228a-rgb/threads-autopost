@@ -41,6 +41,7 @@ jobs:
           CHECK: ${{ inputs.check && '1' || '' }}
           THREADS_TOKEN_ISSUEPAN: ${{ secrets.THREADS_TOKEN_ISSUEPAN }}
           THREADS_TOKEN_MONEYSUNBAE: ${{ secrets.THREADS_TOKEN_MONEYSUNBAE }}
+          THREADS_TOKEN_PAWPICK: ${{ secrets.THREADS_TOKEN_PAWPICK }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: node post.mjs
@@ -65,9 +66,10 @@ jobs:
           REPO: ${{ github.repository }}
           T_ISSUEPAN: ${{ secrets.THREADS_TOKEN_ISSUEPAN }}
           T_MONEYSUNBAE: ${{ secrets.THREADS_TOKEN_MONEYSUNBAE }}
+          T_PAWPICK: ${{ secrets.THREADS_TOKEN_PAWPICK }}
         run: |
           fail=0
-          for name in ISSUEPAN MONEYSUNBAE; do
+          for name in ISSUEPAN MONEYSUNBAE PAWPICK; do
             var="T_$name"; tok="${!var}"
             [ -z "$tok" ] && continue
             new=$(curl -s "https://graph.threads.net/refresh_access_token?grant_type=th_refresh_token&access_token=$tok" | jq -r '.access_token // empty')

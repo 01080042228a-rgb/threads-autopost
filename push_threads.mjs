@@ -82,7 +82,8 @@ for (const no of Object.keys(rows).sort()) {
     img = `${no}${path.extname(from).toLowerCase() || '.jpg'}`;
     if (photo === '카드') cropForThreads(from, path.join(outDir, img)); else fs.copyFileSync(from, path.join(outDir, img));
   }
-  byNo[no] = { no, at,...(img && { image: img }), text, ...(replies.length && { replies }), status: 'wait' };
+  // 2026-12-15 PawPick 사용자 결정: 계정에 topic이 있으면 그 주제(게시판)로 올려요(Threads topic_tag). topic 없는 계정은 그대로 주제 없음.
+  byNo[no] = { no, at,...(img && { image: img }), ...(info.topic && { topic: info.topic }), text, ...(replies.length && { replies }), status: 'wait' };
 }
 const posts = Object.values(byNo).sort((a, b) => a.no.localeCompare(b.no));
 fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');

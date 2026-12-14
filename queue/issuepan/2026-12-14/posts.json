@@ -27,8 +27,8 @@
     "replies": [
       "'배송진행 불가' '정보수정 필요' '교통민원24' 문자는 일단 의심\n링크 누르지 말고 택배사·경찰청 공식 홈페이지에서 직접 확인\n카드번호·CVC·앱카드 비번은 문자 링크 결제창에 넣지 않기"
     ],
-    "status": "wait",
-    "tries": 2,
+    "status": "error",
+    "tries": 3,
     "error": "An unknown error occurred"
   },
   {

@@ -63,11 +63,13 @@ for (const no of Object.keys(rows).sort()) {
   // 2026-12-08 사용자 결정: 주제 태그는 달지 않아요("태그:" 줄이 남아 있어도 버려요). 사진은 기본 없음(글만).
   //   인스타 카드 사진은 쓰지 않고, 필요할 때만 블록 끝에 "사진: 파일명" 줄 → <날짜>\스레드사진\파일명(상업적 이용 무료 사진)을 붙여요.
   // 2026-12-08 사용자 요청: 검토 페이지에서 예약 시간을 바꾸면 블록 끝에 "시간: HH:MM" 줄이 생겨요 → thread_slots 대신 그 시간
-  let body = raw, photo = '', at = rows[no].at;
+  let body = raw, photo = '', at = rows[no].at, tag = '';
   for (;;) {
     const tm = body.match(/\n\s*(태그|사진|시간):\s*(\S.*?)\s*$/);
     if (!tm) break;
     if (tm[1] === '사진') photo = tm[2];
+    // 2026-12-15 PawPick 사용자 결정: 계정에 topic이 있으면 글별 '태그: 강아지' 줄로 게시판을 고를 수 있어요(1~50자, . & 없이). topic 없는 계정은 예전처럼 버려요.
+    if (tm[1] === '태그' && info.topic && /^[^.&]{1,50}$/.test(tm[2])) tag = tm[2];
     if (tm[1] === '시간' && /^\d{1,2}:\d{2}$/.test(tm[2])) at = at.slice(0, 11) + tm[2].padStart(5, '0') + ':00+09:00';
     body = body.slice(0, tm.index);
   }
@@ -83,7 +85,7 @@ for (const no of Object.keys(rows).sort()) {
     if (photo === '카드') cropForThreads(from, path.join(outDir, img)); else fs.copyFileSync(from, path.join(outDir, img));
   }
   // 2026-12-15 PawPick 사용자 결정: 계정에 topic이 있으면 그 주제(게시판)로 올려요(Threads topic_tag). topic 없는 계정은 그대로 주제 없음.
-  byNo[no] = { no, at,...(img && { image: img }), ...(info.topic && { topic: info.topic }), text, ...(replies.length && { replies }), status: 'wait' };
+  byNo[no] = { no, at,...(img && { image: img }), ...(info.topic && { topic: tag || info.topic }), text, ...(replies.length && { replies }), status: 'wait' };
 }
 const posts = Object.values(byNo).sort((a, b) => a.no.localeCompare(b.no));
 fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');

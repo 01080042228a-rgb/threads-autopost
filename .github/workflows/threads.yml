@@ -45,6 +45,17 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: node post.mjs
+      - name: 인스타 답글 달기
+        if: ${{ !inputs.check }}
+        continue-on-error: true
+        env:
+          LIVE: ${{ vars.LIVE }}
+          IG_TOKEN_ISSUEPAN: ${{ secrets.IG_TOKEN_ISSUEPAN }}
+          IG_TOKEN_MONEYSUNBAE: ${{ secrets.IG_TOKEN_MONEYSUNBAE }}
+          IG_TOKEN_PAWPICK: ${{ secrets.IG_TOKEN_PAWPICK }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node ig_post.mjs
       - name: 상태 저장
         run: |
           git config user.name "threads-bot"

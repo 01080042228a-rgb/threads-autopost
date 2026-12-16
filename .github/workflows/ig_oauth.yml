@@ -1,0 +1,61 @@
+# 인스타 답글 자동 달기용 토큰 만들기 (2026-12-17 사용자 결정 "설정 시작")
+# 사용자: IG_APP_SECRET(card-publisher 앱 시크릿, 한 번), IG_USER_TOKEN(그래프 API 탐색기에서 받은 사용자 토큰)을 Secrets에 넣어요.
+# Claude: ig_oauth_request.txt를 바꿔 push → 이 워크플로가
+#   사용자 토큰 → 장기 사용자 토큰 → 페이지 토큰(만료 없음)으로 바꿔
+#   인스타 계정(@username)에 맞는 IG_TOKEN_<계정> 비밀값을 덮어써요. 토큰은 로그에 남기지 않아요.
+name: ig-oauth
+on:
+  push:
+    paths: [ig_oauth_request.txt]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exchange:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 사용자 토큰 → 페이지 토큰 → 비밀값 저장
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          REPO: ${{ github.repository }}
+          APP_ID: '1445967861058842'
+          APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+          USER_TOKEN: ${{ secrets.IG_USER_TOKEN }}
+          V: v27.0
+        run: |
+          set -euo pipefail
+          [ -n "$APP_SECRET" ] || { echo "IG_APP_SECRET 비밀값이 없어요"; exit 1; }
+          [ -n "$USER_TOKEN" ] || { echo "IG_USER_TOKEN 비밀값이 없어요"; exit 1; }
+          ut=$(echo "$USER_TOKEN" | tr -d '[:space:]')
+          echo "::add-mask::$ut"
+          long=$(curl -s -G "https://graph.facebook.com/$V/oauth/access_token" \
+            --data-urlencode "grant_type=fb_exchange_token" --data-urlencode "client_id=$APP_ID" \
+            --data-urlencode "client_secret=$APP_SECRET" --data-urlencode "fb_exchange_token=$ut")
+          lt=$(echo "$long" | jq -r '.access_token // empty')
+          [ -n "$lt" ] || { echo "장기 토큰 교환 실패: $(echo "$long" | jq -c '.error.message // .' | head -c 300)"; exit 1; }
+          echo "::add-mask::$lt"
+          pages=$(curl -s -G "https://graph.facebook.com/$V/me/accounts" \
+            --data-urlencode "fields=name,access_token,instagram_business_account{id,username}" \
+            --data-urlencode "limit=50" --data-urlencode "access_token=$lt")
+          echo "$pages" | jq -e '.data' >/dev/null || { echo "페이지 목록 실패: $(echo "$pages" | jq -c '.error.message // .' | head -c 300)"; exit 1; }
+          saved=0
+          while read -r row; do
+            user=$(echo "$row" | jq -r '.instagram_business_account.username // empty')
+            igid=$(echo "$row" | jq -r '.instagram_business_account.id // empty')
+            pt=$(echo "$row" | jq -r '.access_token // empty')
+            [ -n "$user" ] && [ -n "$pt" ] || continue
+            echo "::add-mask::$pt"
+            case "$user" in
+              issuepan.kr) name=ISSUEPAN ;;
+              money.sunbae) name=MONEYSUNBAE ;;
+              pawpick.kr) name=PAWPICK ;;
+              *) echo "모르는 계정이라 건너뜀: $user"; continue ;;
+            esac
+            gh secret set "IG_TOKEN_$name" --repo "$REPO" --body "$pt"
+            echo "$user (인스타 ID $igid) → IG_TOKEN_$name 저장 완료"
+            saved=$((saved+1))
+          done < <(echo "$pages" | jq -c '.data[]')
+          [ "$saved" -gt 0 ] || { echo "저장한 계정이 없어요"; exit 1; }
+          # 짧은 사용자 토큰은 더 쓰지 않으니 비밀값에서 지워요
+          gh secret delete IG_USER_TOKEN --repo "$REPO" || true
+          echo "완료: $saved개 계정"

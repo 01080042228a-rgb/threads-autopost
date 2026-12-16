@@ -67,7 +67,8 @@ for (const no of Object.keys(rows).sort()) {
   for (;;) {
     const tm = body.match(/\n\s*(태그|사진|시간):\s*(\S.*?)\s*$/);
     if (!tm) break;
-    if (tm[1] === '사진') photo = tm[2];
+    // 2026-12-16 PawPick: '사진: 없음'은 사진 없이 글만 올려요(영상 스레드에서 사진을 뺀 경우).
+    if (tm[1] === '사진') photo = tm[2] === '없음' ? '' : tm[2];
     // 2026-12-15 PawPick 사용자 결정: 계정에 topic이 있으면 글별 '태그: 강아지' 줄로 게시판을 고를 수 있어요(1~50자, . & 없이). topic 없는 계정은 예전처럼 버려요.
     if (tm[1] === '태그' && info.topic && /^[^.&]{1,50}$/.test(tm[2])) tag = tm[2];
     if (tm[1] === '시간' && /^\d{1,2}:\d{2}$/.test(tm[2])) at = at.slice(0, 11) + tm[2].padStart(5, '0') + ':00+09:00';

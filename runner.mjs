@@ -53,6 +53,7 @@ export async function probe(config){
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  try{
   const config=JSON.parse(fs.readFileSync('targets.json'));
-  await probe(config);
+  need((await desk('2026-12-24',{action:'probe'})).ok);
+  console.log('verified');
  }catch(e){console.log(safe(e));process.exitCode=1}
 }

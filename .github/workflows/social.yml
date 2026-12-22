@@ -17,4 +17,3 @@ jobs:
         env:
           IG_TOKEN_ISSUEPAN: ${{ secrets.IG_TOKEN_ISSUEPAN }}
           IG_TOKEN_MONEYSUNBAE: ${{ secrets.IG_TOKEN_MONEYSUNBAE }}
-          IG_TOKEN_PAWPICK: ${{ secrets.IG_TOKEN_PAWPICK }}

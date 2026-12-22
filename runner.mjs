@@ -50,10 +50,75 @@ export async function probe(config){
  }
  need(!failed);
 }
+async function transfer(token,video,url){
+ const r=await request('https://rupload.facebook.com/video-upload/v27.0/'+number(video),
+  {Authorization:'OAuth '+token,file_url:url},new Uint8Array(0));
+ need(r.success);
+}
+export async function publish(j,channel,{api,ids,send,upload,delay=wait}){
+ const ig=channel==='ig',act=(action,more={})=>send({action,id:j.id,channel,...more}).then(x=>need(x.ok,'denied'));
+ let begun=false,attempted=false;
+ try{
+  const video_url=origin+'/social/'+j.id.slice(0,10)+'/'+j.grant+'.mp4';
+  const deadline=j.due+585000;
+  need(Date.now()>=j.due-360000&&Date.now()<deadline,'expired');
+  await guard(api,ids,channel,j.caption);
+  let video;
+  if(ig){
+   video=number((await api(ids.ig+'/media',{media_type:'REELS',share_to_feed:'false',video_url,caption:j.caption},true)).id);
+   for(let n=0;;n++){
+    need(Date.now()<deadline&&n<60,'expired');
+    const status=(await api(video,{fields:'status_code'})).status_code;
+    if(status==='FINISHED')break;
+    need(status==='IN_PROGRESS','processing');await delay(10000);
+   }
+  }else{
+   video=number((await api('me/video_reels',{upload_phase:'start'},true)).video_id);
+   await upload(video,video_url);
+  }
+  if(j.due>Date.now())await delay(j.due-Date.now());
+  await guard(api,ids,channel,j.caption);
+  need(Date.now()<deadline,'expired');
+  attempted=true;await act('begin');begun=true;
+  need(Date.now()<deadline,'expired');
+  let result;
+  if(ig)result=number((await api(ids.ig+'/media_publish',{creation_id:video},true)).id);
+  else{
+   const res=await api('me/video_reels',{video_id:video,upload_phase:'finish',video_state:'PUBLISHED',description:j.caption},true);
+   need(res.success);result=video;
+  }
+  await act('finish',{state:'sent',result});
+  return true;
+ }catch(e){
+  if(begun)await act('finish',{state:'unknown'}).catch(()=>{});
+  else if(!attempted)await act('hold',{duplicate:e.message==='duplicate'}).catch(()=>{});
+  return false;
+ }
+}
+async function run(config){
+ const kst=n=>new Date(Date.now()+32400000+n).toISOString().slice(0,10);
+ const dates=[...new Set([-600000,0,360000].map(kst))];
+ const all=[];
+ for(const date of dates){
+  const send=b=>desk(date,b);
+  const {list}=await send({action:'list'});
+  for(const j of list){
+   need(['issuepan','moneysunbae'].includes(j.acc)&&j.id.startsWith(date+'__ig__'+j.acc+'__')&&/^[a-f0-9]{64}$/.test(j.grant));
+   all.push((async()=>{
+    const token=need(process.env['IG_TOKEN_'+j.acc.toUpperCase()]);
+    const api=graph(token),ids=await identify(api,config[j.acc]);
+    const env={api,ids,send,upload:(video,url)=>transfer(token,video,url)};
+    const results=await Promise.all(j.targets.map(k=>publish(j,k,env)));
+    return results.every(Boolean);
+   })());
+  }
+ }
+ const settled=await Promise.allSettled(all);
+ need(settled.every(r=>r.status==='fulfilled'&&r.value));
+}
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  try{
   const config=JSON.parse(fs.readFileSync('targets.json'));
-  need((await desk('2026-12-24',{action:'probe'})).ok);
-  console.log('verified');
+  await run(config);
  }catch(e){console.log(safe(e));process.exitCode=1}
 }

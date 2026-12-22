@@ -30,6 +30,14 @@ jobs:
           else
             git worktree add --orphan -b sealed-results ../packets
           fi
+      - name: Verify linked page roles on deployment
+        if: github.event_name == 'push'
+        env:
+          APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+          IG_TOKEN_MONEYSUNBAE: ${{ secrets.IG_TOKEN_MONEYSUNBAE }}
+          IG_TOKEN_ISSUEPAN: ${{ secrets.IG_TOKEN_ISSUEPAN }}
+          IG_TOKEN_PAWPICK: ${{ secrets.IG_TOKEN_PAWPICK }}
+        run: node read-results.mjs --roles
       - name: Read metrics and seal locally
         env:
           THREADS_TOKEN_MONEYSUNBAE: ${{ secrets.THREADS_TOKEN_MONEYSUNBAE }}

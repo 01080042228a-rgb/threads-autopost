@@ -91,10 +91,31 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  try{
   const config=JSON.parse(fs.readFileSync('config.json','utf8')).accounts;
   const key=fs.readFileSync('insights-public.pem');
+  if(process.argv.includes('--roles')){
+   const app='1445967861058842',flags={};
+   const endpoint='https://graph.facebook.com/v27.0/';
+   for(const acc of names){
+    const token=process.env['IG_TOKEN_'+acc.toUpperCase()];
+    flags[acc]={checked:false};
+    if(!process.env.APP_SECRET||!token)continue;
+    try{
+     const page=await get('ig',token,'me',{fields:'id,instagram_business_account{id,username}'});
+     const res=await fetch(endpoint+'debug_token?'+new URLSearchParams({input_token:token}),{method:'GET',headers:{Authorization:'Bearer '+app+'|'+process.env.APP_SECRET},signal:AbortSignal.timeout(20000),redirect:'error'});
+     const {data}=await res.json();
+     if(!res.ok||!data?.is_valid||String(data.app_id)!==app||!Array.isArray(data.scopes))continue;
+     const linked=page.instagram_business_account;
+     flags[acc]={checked:true,linked:String(linked?.id)===String(config[acc].ig_id)&&linked?.username===config[acc].username,
+      ig:data.scopes.includes('instagram_content_publish'),fb:data.scopes.includes('pages_manage_posts'),
+      read:data.scopes.includes('pages_read_engagement'),analytics:data.scopes.includes('instagram_manage_insights')};
+    }catch{}
+   }
+   fs.writeFileSync('roles.local',JSON.stringify(flags),{flag:'wx'});process.exit(0);
+  }
   const now=Date.now(),prior=Number(process.env.PREVIOUS)||0;
   // Initial connection check only. Older observations must be kept apart from the 48h cohort.
   const from=process.env.GITHUB_EVENT_NAME==='push'?now-24*hour:Math.max(now-24*hour,Math.min(now-2*hour,prior-60000));
   const results=await Promise.all(names.flatMap(acc=>['ig','thread'].map(ch=>collect(acc,ch,config[acc],process.env[(ch==='ig'?'IG':'THREADS')+'_TOKEN_'+acc.toUpperCase()],now,from))));
-  fs.writeFileSync('result.sealed',seal({v:1,now,results},key),{flag:'wx'});
+  const roles=fs.existsSync('roles.local')?JSON.parse(fs.readFileSync('roles.local','utf8')):null;
+  fs.writeFileSync('result.sealed',seal({v:1,now,results,roles},key),{flag:'wx'});
  }catch{console.error('Collection could not complete.');process.exitCode=1}
 }

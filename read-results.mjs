@@ -92,7 +92,8 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const config=JSON.parse(fs.readFileSync('config.json','utf8')).accounts;
   const key=fs.readFileSync('insights-public.pem');
   const now=Date.now(),prior=Number(process.env.PREVIOUS)||0;
-  const from=Math.max(now-24*hour,Math.min(now-2*hour,prior-60000));
+  // Initial connection check only. Older observations must be kept apart from the 48h cohort.
+  const from=process.env.GITHUB_EVENT_NAME==='push'?now-24*hour:Math.max(now-24*hour,Math.min(now-2*hour,prior-60000));
   const results=await Promise.all(names.flatMap(acc=>['ig','thread'].map(ch=>collect(acc,ch,config[acc],process.env[(ch==='ig'?'IG':'THREADS')+'_TOKEN_'+acc.toUpperCase()],now,from))));
   fs.writeFileSync('result.sealed',seal({v:1,now,results},key),{flag:'wx'});
  }catch{console.error('Collection could not complete.');process.exitCode=1}

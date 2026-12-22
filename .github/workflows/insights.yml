@@ -1,0 +1,52 @@
+name: Read performance
+on:
+  schedule:
+    - cron: '43 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['read-results.mjs', 'insights-public.pem', '.github/workflows/insights.yml']
+permissions:
+  contents: write
+concurrency:
+  group: read-performance
+  cancel-in-progress: false
+jobs:
+  read:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated result branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code origin refs/heads/sealed-results >/dev/null; then
+            git fetch --depth=1 origin refs/heads/sealed-results:refs/remotes/origin/sealed-results
+            git worktree add --detach ../packets origin/sealed-results
+            last=$(git -C ../packets ls-files | grep -E '^[0-9]{13}\.sealed$' | sort | tail -1)
+            echo "PREVIOUS=${last%.sealed}" >> "$GITHUB_ENV"
+          else
+            git worktree add --orphan -b sealed-results ../packets
+          fi
+      - name: Read metrics and seal locally
+        env:
+          THREADS_TOKEN_MONEYSUNBAE: ${{ secrets.THREADS_TOKEN_MONEYSUNBAE }}
+          THREADS_TOKEN_ISSUEPAN: ${{ secrets.THREADS_TOKEN_ISSUEPAN }}
+          THREADS_TOKEN_PAWPICK: ${{ secrets.THREADS_TOKEN_PAWPICK }}
+          IG_TOKEN_MONEYSUNBAE: ${{ secrets.IG_TOKEN_MONEYSUNBAE }}
+          IG_TOKEN_ISSUEPAN: ${{ secrets.IG_TOKEN_ISSUEPAN }}
+          IG_TOKEN_PAWPICK: ${{ secrets.IG_TOKEN_PAWPICK }}
+        run: node read-results.mjs
+      - name: Commit ciphertext only
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q '^v1\.' result.sealed
+          packet="$(date +%s%3N).sealed"
+          cp result.sealed "../packets/$packet"
+          cd ../packets
+          git add -- "$packet"
+          git -c user.name=analytics -c user.email=analytics@users.noreply.github.com commit -qm "Encrypted snapshot"
+          git push origin HEAD:refs/heads/sealed-results

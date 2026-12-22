@@ -105,7 +105,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
      if(!res.ok||!data?.is_valid||String(data.app_id)!==app||!Array.isArray(data.scopes))continue;
      const linked=page.instagram_business_account;
      flags[acc]={checked:true,linked:String(linked?.id)===String(config[acc].ig_id)&&linked?.username===config[acc].username,
-      ig:data.scopes.includes('instagram_content_publish'),fb:data.scopes.includes('pages_manage_posts'),
+      comments:data.scopes.includes('instagram_manage_comments'),basic:data.scopes.includes('instagram_basic'),ig:data.scopes.includes('instagram_content_publish'),fb:data.scopes.includes('pages_manage_posts'),
       read:data.scopes.includes('pages_read_engagement'),analytics:data.scopes.includes('instagram_manage_insights')};
     }catch{}
    }

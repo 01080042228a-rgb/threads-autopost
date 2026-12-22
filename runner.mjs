@@ -65,7 +65,8 @@ export async function publish(j,channel,{api,ids,send,upload,delay=wait}){
   await guard(api,ids,channel,j.caption);
   let video;
   if(ig){
-   video=number((await api(ids.ig+'/media',{media_type:'REELS',share_to_feed:'false',video_url,caption:j.caption},true)).id);
+   need(['issuepan','moneysunbae'].includes(j.acc),'identity');
+   video=number((await api(ids.ig+'/media',{media_type:'REELS',share_to_feed:'true',video_url,caption:j.caption},true)).id);
    for(let n=0;;n++){
     need(Date.now()<deadline&&n<60,'expired');
     const status=(await api(video,{fields:'status_code'})).status_code;

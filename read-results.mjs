@@ -18,7 +18,13 @@ async function get(channel,token,route,params){
  if(!/^(me|[0-9]+)(\/(media|insights))?$/.test(route))throw Error('id');
  const url=new URL(host+route);url.search=new URLSearchParams(params);
  let response;
- try{response=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(9500)})}catch{throw Error('network')}
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   response=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(22000)});
+   if(response.status<500||attempt)break;
+  }catch{if(attempt)throw Error('network')}
+  await new Promise(r=>setTimeout(r,1200));
+ }
  const value=await response.json().catch(()=>({}));
  if(!response.ok||value.error)throw Error(({190:'auth',10:'permission',200:'permission',100:'fields',4:'limit',17:'limit',32:'limit'})[value.error?.code]||'unavailable');
  return value;
@@ -74,7 +80,7 @@ export async function collect(acc,ch,info,token,now,from,request=get,list=posts)
     out.rows.push({id:String(p.id),time:Date.parse(p.timestamp),type,hash:fingerprint(ch==='ig'?p.caption:p.text),values});
    }catch(e){
     out.state=e.message;
-    if(['auth','permission','limit'].includes(e.message))break;
+    if(['auth','permission','limit','network'].includes(e.message))break;
    }
   }
  }catch(e){out.state=e.message}
@@ -86,7 +92,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const config=JSON.parse(fs.readFileSync('config.json','utf8')).accounts;
   const key=fs.readFileSync('insights-public.pem');
   const now=Date.now(),prior=Number(process.env.PREVIOUS)||0;
-  const from=Math.max(now-24*hour,Math.min(now-hour,prior-60000));
+  const from=Math.max(now-24*hour,Math.min(now-2*hour,prior-60000));
   const results=await Promise.all(names.flatMap(acc=>['ig','thread'].map(ch=>collect(acc,ch,config[acc],process.env[(ch==='ig'?'IG':'THREADS')+'_TOKEN_'+acc.toUpperCase()],now,from))));
   fs.writeFileSync('result.sealed',seal({v:1,now,results},key),{flag:'wx'});
  }catch{console.error('Collection could not complete.');process.exitCode=1}

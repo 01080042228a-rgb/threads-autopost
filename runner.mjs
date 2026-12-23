@@ -131,7 +131,6 @@ async function instagramContainer(api,ig,j,video_url,delay,deadline,onAudio){
  for(const music of j.comic?[true,true]:track?[true,false]:[false]){
   try{
    const params={media_type:'REELS',share_to_feed:'true',video_url,caption:j.caption};
-   if(j.comic)params.share_to_feed='false';
    if(j.acc==='pawpick')Object.assign(params,{is_ai_generated:'true',cross_post_to_threads:'false'});
    if(music)params.audio_configuration=JSON.stringify({audio_id:track,audio_volume:75,video_volume:0});
    need(Date.now()<deadline,'expired');

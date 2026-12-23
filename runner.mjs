@@ -7,7 +7,8 @@ const need=(v,why='invalid')=>{if(!v)throw Error(why);return v};
 const number=id=>need(/^\d+$/.test(id))&&String(id);
 async function request(url,headers,body){
  const r=await fetch(url,{headers,method:body?'POST':'GET',body,redirect:'error',signal:AbortSignal.timeout(30000)});
- const data=await r.json();
+ // Audio identifiers can exceed Number.MAX_SAFE_INTEGER.
+ const data=JSON.parse((await r.text()).replace(/("(?:audio_id|id)"\s*:\s*)(\d{16,})(?=\s*[,}])/g,'$1"$2"'));
  need(r.ok&&!data.error,'http-'+r.status+'-'+Number(data.error?.code||0));
  return data;
 }
@@ -55,6 +56,73 @@ async function transfer(token,video,url){
   {Authorization:'OAuth '+token,file_url:url},new Uint8Array(0));
  need(r.success);
 }
+// Use only music returned for this professional account. Never send the caption
+// to search, save a temporary preview URL or copy Instagram music to Facebook.
+export function musicTerms(text){
+ const body=text.normalize('NFC').replace(/https?:\/\/\S+|#\S+/g,'').trim();
+ if(!body||/사망|추모|성범죄|사상자|숨진|숨졌|실종|자살|참사|살인|비극|장례|유가족|학대|폭격|중태|부고/.test(body))return [];
+ const lead=body.split(/\n\s*\n/)[0].slice(0,120);
+ const rules=[
+  [/화재|불길|산불|의인|구조대|건강|검진|병원|치료|간병|기부|금연|의료/,['gentle piano','peaceful piano']],
+  [/스포츠|야구|축구|농구|월드컵|우승|NBA|선수|🏀/i,['sport','workout']],
+  [/피싱|사기|해킹|불법|제재|폭락|수사|의회|규제|법안|통제|금지|관세/,['suspense','investigation']],
+  [/게임|로봇|반도체|스마트폰|인공지능|기술|AI칩/,['arcade','synthwave']],
+  [/빌려|손절|후회|야근|본전|불안|손실|퇴사|걱정|이별|갈등|스트레스/,['melancholy','reflective']],
+  [/취소|위약금|대출|환불|세금|보험료|정책|전기료|전기요금|정부|예산|금리|결제일|명세서|기한/,['minimal','lofi']],
+  [/여행|비행기|고속도로|기차|공항|드라이브|휴가|개통/,['road trip','travel']],
+  [/선물|장려금|청년|지원|혜택|합격|할인|보너스|축하|환급|축제/,['optimistic','happy']],
+  [/회식|송년회|친구|크리스마스|데이트|웃음|ㅋㅋ|당황|착각|현타/,['playful','funky']],
+  [/월급|통장|재테크|카드값|투자|지출|연봉|절약|주식|저축|소비/,['groove','jazz']],
+  [/확인|방법|정리|체크|일상|가족/,['acoustic','chill']]
+ ];
+ return (rules.find(([r])=>r.test(lead))||rules.find(([r])=>r.test(body)))?.[1]||[];
+}
+export function catalogRows(body){
+ const out=new Map();
+ function visit(v,depth){
+  if(!v||typeof v!=='object'||depth>6)return;
+  if(Array.isArray(v)){for(const row of v.slice(0,100))visit(row,depth+1);return}
+  const id=String(v.audio_id??v.id??''),title=v.title??v.audio_title;
+  if(/^\d{5,30}$/.test(id)&&typeof title==='string'&&title.trim()&&!v.is_explicit&&!v.is_unavailable&&
+     (!v.audio_type||String(v.audio_type).toLowerCase()==='music')&&Number(v.duration_in_ms??v.duration_ms??60000)>=10000){
+   out.set(id,{id,title:title.toLowerCase()});
+  }
+  for(const x of Object.values(v))visit(x,depth+1);
+ }
+ visit(body,0);return [...out.values()];
+}
+export async function selectAudio(api,ig,j){
+ const terms=musicTerms(j.caption);
+ const key=[...j.id].reduce((n,c)=>(n*31+c.codePointAt(0))>>>0,0);
+ for(const term of terms){
+  if(Date.now()>j.due+30000)break;
+  const body=await api('ig_audio',{audio_type:'music',user_id:ig,search_query:term});
+  const allowed=catalogRows(body).filter(x=>!/(explicit|horror|prank|sexy|murder|funeral|death|vulgar)/.test(x.title));
+  const exact=allowed.filter(x=>x.title.replace(/[-_]/g,' ').includes(term));
+  const pool=exact.length?exact:allowed;
+  if(pool.length)return pool[key%pool.length].id;
+ }
+ return null;
+}
+async function instagramContainer(api,ig,j,video_url,delay,deadline){
+ let track=null;
+ try{track=await selectAudio(api,ig,j)}catch{}
+ // Only a draft container is created here. No retry ever calls media_publish twice.
+ for(const music of track?[true,false]:[false]){
+  try{
+   const params={media_type:'REELS',share_to_feed:'true',video_url,caption:j.caption};
+   if(music)params.audio_configuration=JSON.stringify({audio_id:track,audio_volume:75,video_volume:0});
+   need(Date.now()<deadline,'expired');
+   const draft=number((await api(ig+'/media',params,true)).id);
+   for(let n=0;;n++){
+    need(Date.now()<deadline&&n<60,'expired');
+    const status=(await api(draft,{fields:'status_code'})).status_code;
+    if(status==='FINISHED'){console.log(music?'AUDIO catalog':'AUDIO silent');return draft}
+    need(status==='IN_PROGRESS'&&(!music||Date.now()<j.due+60000),'processing');await delay(10000);
+   }
+  }catch(e){if(!music||Date.now()>=deadline-30000)throw e}
+ }
+}
 export async function publish(j,channel,{api,ids,send,upload,delay=wait}){
  const ig=channel==='ig',act=(action,more={})=>send({action,id:j.id,channel,...more}).then(x=>need(x.ok,'denied'));
  let begun=false,attempted=false;
@@ -66,13 +134,7 @@ export async function publish(j,channel,{api,ids,send,upload,delay=wait}){
   let video;
   if(ig){
    need(['issuepan','moneysunbae'].includes(j.acc),'identity');
-   video=number((await api(ids.ig+'/media',{media_type:'REELS',share_to_feed:'true',video_url,caption:j.caption},true)).id);
-   for(let n=0;;n++){
-    need(Date.now()<deadline&&n<60,'expired');
-    const status=(await api(video,{fields:'status_code'})).status_code;
-    if(status==='FINISHED')break;
-    need(status==='IN_PROGRESS','processing');await delay(10000);
-   }
+   video=await instagramContainer(api,ids.ig,j,video_url,delay,deadline);
   }else{
    video=number((await api('me/video_reels',{upload_phase:'start'},true)).video_id);
    await upload(video,video_url);
@@ -89,6 +151,10 @@ export async function publish(j,channel,{api,ids,send,upload,delay=wait}){
    need(res.success);result=video;
   }
   await act('finish',{state:'sent',result});
+  if(ig)try{
+   const info=await api(result,{fields:'media_audio_type'});
+   console.log('AUDIO_VERIFY',info.media_audio_type==='MUSIC'?'music':info.media_audio_type==='ORIGINAL_SOUND'?'original':'pending');
+  }catch{console.log('AUDIO_VERIFY pending')}
   return true;
  }catch(e){
   if(begun)await act('finish',{state:'unknown'}).catch(()=>{});
@@ -116,6 +182,15 @@ async function run(config){
  }
  const settled=await Promise.allSettled(all);
  need(settled.every(r=>r.status==='fulfilled'&&r.value));
+ // Deployment readiness without a publication grant. No caption, track or token in logs.
+ if(!all.length)for(const acc of ['issuepan','moneysunbae']){
+  try{
+   const api=graph(need(process.env['IG_TOKEN_'+acc.toUpperCase()]));
+   const ids=await identify(api,config[acc]);
+   const sample=await api('ig_audio',{audio_type:'music',user_id:ids.ig,search_query:'piano'});
+   console.log('CATALOG',catalogRows(sample).length?'ready':'empty');
+  }catch(e){console.log('CATALOG',safe(e))}
+ }
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  try{

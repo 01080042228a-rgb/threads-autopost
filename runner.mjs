@@ -132,6 +132,7 @@ async function instagramContainer(api,ig,j,video_url,delay,deadline,onAudio){
   try{
    const params={media_type:'REELS',share_to_feed:'true',video_url,caption:j.caption};
    if(j.acc==='pawpick')Object.assign(params,{is_ai_generated:'true',cross_post_to_threads:'false'});
+   else if(j.ai===true)params.is_ai_generated='true';
    if(music)params.audio_configuration=JSON.stringify({audio_id:track,audio_volume:75,video_volume:0});
    need(Date.now()<deadline,'expired');
    const draft=number((await api(ig+'/media',params,true)).id);
@@ -195,7 +196,7 @@ export async function publish(j,channel,{api,ids,send,upload,delay=wait,sound,on
  const ig=channel==='ig',act=(action,more={})=>send({action,id:j.id,channel,...more}).then(x=>need(x.ok,'denied'));
  let begun=false,attempted=false;
  try{
-  const paw=j.acc==='pawpick';
+  const paw=j.acc==='pawpick',ai=paw||j.ai===true;
   if(j.comic)need(paw&&channel==='ig'&&/^\d{4}-\d\d-\d\d__comic__pawpick__\d{4}-\d\d-\d\d$/.test(j.id)&&j.id.endsWith('__'+j.comic),'identity');
   else need((paw?/^\d{4}-\d\d-\d\d__ig__pawpick__03$/.test(j.id):['issuepan','moneysunbae'].includes(j.acc))&&['ig','fb'].includes(channel),'identity');
   const video_url=origin+(paw?'/social/paw/':'/social/')+j.id.slice(0,10)+'/'+j.grant+'.mp4';
@@ -220,13 +221,13 @@ export async function publish(j,channel,{api,ids,send,upload,delay=wait,sound,on
   let result;
   if(ig)result=number((await api(ids.ig+'/media_publish',{creation_id:video},true)).id);
   else{
-   const res=await api('me/video_reels',{video_id:video,upload_phase:'finish',video_state:'PUBLISHED',description:j.caption,...(paw?{is_ai_generated:'true'}:{})},true);
+   const res=await api('me/video_reels',{video_id:video,upload_phase:'finish',video_state:'PUBLISHED',description:j.caption,...(ai?{is_ai_generated:'true'}:{})},true);
    need(res.success);result=video;
   }
   await act('finish',{state:'sent',result});
   if(ig)try{
-   const info=await api(result,{fields:paw?'media_audio_type,is_ai_generated':'media_audio_type'});
-   if(paw)console.log('AI_LABEL',info.is_ai_generated?'confirmed':'pending');
+   const info=await api(result,{fields:ai?'media_audio_type,is_ai_generated':'media_audio_type'});
+   if(ai)console.log('AI_LABEL',info.is_ai_generated?'confirmed':'pending');
    console.log('AUDIO_VERIFY',info.media_audio_type==='MUSIC'?'music':info.media_audio_type==='ORIGINAL_SOUND'?'original':'pending');
   }catch{console.log('AUDIO_VERIFY pending')}
   return true;

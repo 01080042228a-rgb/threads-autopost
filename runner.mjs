@@ -85,19 +85,37 @@ export function catalogRows(body){
   const id=String(v.audio_id??v.id??''),title=v.title??v.audio_title;
   if(/^\d{5,30}$/.test(id)&&typeof title==='string'&&title.trim()&&!v.is_explicit&&!v.is_unavailable&&
      (!v.audio_type||String(v.audio_type).toLowerCase()==='music')&&Number(v.duration_in_ms??v.duration_ms??60000)>=10000){
-   out.set(id,{id,title:title.toLowerCase()});
+   const artist=v.display_artist||v.artist_name||v.artist?.name||v.artist;
+   out.set(id,{id,title:title.toLowerCase(),...(typeof artist==='string'?{artist}:{})});
   }
   for(const x of Object.values(v))visit(x,depth+1);
  }
  visit(body,0);return [...out.values()];
 }
+export function pawMusic(j){
+ const text=j.caption.normalize('NFC');
+ if(/사망|추모|학대|사고로|무지개다리|별이 된|실종/.test(text))return [];
+ const [title,artist]=String(j.song||'').split(/\s+[·|–—]\s+/).map(s=>s.trim());
+ const preferred=title&&title.length<=90&&!/미정|미확정|미선정|미지정|없음|https?:|원본 오디오|오리지널 오디오/.test(title)?[{term:title,artist,preferred:true}]:[];
+ const mood=/크리스마스|캐럴|산타|성탄/.test(text)?['christmas','playful']:
+ /챌린지|춤|댄스|박자|리듬|포즈/.test(text)?['dance','funky']:
+ /낮잠|잠들|졸린|꿈나라|포근/.test(text)?['soft piano','lullaby']:
+ /뛰|달려|산책|신나/.test(text)?['upbeat','playful']:['playful','cute'];
+ return [...preferred,...mood.map(term=>({term}))];
+}
 export async function selectAudio(api,ig,j){
- const terms=musicTerms(j.caption);
+ const terms=j.acc==='pawpick'?pawMusic(j):musicTerms(j.caption).map(term=>({term}));
  const key=[...j.id].reduce((n,c)=>(n*31+c.codePointAt(0))>>>0,0);
- for(const term of terms){
+ for(const {term,artist,preferred} of terms){
   if(Date.now()>j.due+30000)break;
   const body=await api('ig_audio',{audio_type:'music',user_id:ig,search_query:term});
   const allowed=catalogRows(body).filter(x=>!/(explicit|horror|prank|sexy|murder|funeral|death|vulgar)/.test(x.title));
+  if(preferred){
+   const clean=s=>norm(s).replace(/[\p{P}\p{S}]/gu,'');
+   const found=allowed.find(x=>clean(x.title)===clean(term)&&(!artist||artist.split(/[,&]/).every(a=>clean(x.artist).includes(clean(a)))));
+   if(found)return found.id;
+   continue;
+  }
   const exact=allowed.filter(x=>x.title.replace(/[-_]/g,' ').includes(term));
   const pool=exact.length?exact:allowed;
   if(pool.length)return pool[key%pool.length].id;
@@ -111,6 +129,7 @@ async function instagramContainer(api,ig,j,video_url,delay,deadline){
  for(const music of track?[true,false]:[false]){
   try{
    const params={media_type:'REELS',share_to_feed:'true',video_url,caption:j.caption};
+   if(j.acc==='pawpick')Object.assign(params,{is_ai_generated:'true',cross_post_to_threads:'false'});
    if(music)params.audio_configuration=JSON.stringify({audio_id:track,audio_volume:75,video_volume:0});
    need(Date.now()<deadline,'expired');
    const draft=number((await api(ig+'/media',params,true)).id);
@@ -127,13 +146,14 @@ export async function publish(j,channel,{api,ids,send,upload,delay=wait}){
  const ig=channel==='ig',act=(action,more={})=>send({action,id:j.id,channel,...more}).then(x=>need(x.ok,'denied'));
  let begun=false,attempted=false;
  try{
-  const video_url=origin+'/social/'+j.id.slice(0,10)+'/'+j.grant+'.mp4';
+  const paw=j.acc==='pawpick';
+  need((paw?/^\d{4}-\d\d-\d\d__ig__pawpick__03$/.test(j.id):['issuepan','moneysunbae'].includes(j.acc))&&['ig','fb'].includes(channel),'identity');
+  const video_url=origin+(paw?'/social/paw/':'/social/')+j.id.slice(0,10)+'/'+j.grant+'.mp4';
   const deadline=j.due+585000;
   need(Date.now()>=j.due-360000&&Date.now()<deadline,'expired');
   await guard(api,ids,channel,j.caption);
   let video;
   if(ig){
-   need(['issuepan','moneysunbae'].includes(j.acc),'identity');
    video=await instagramContainer(api,ids.ig,j,video_url,delay,deadline);
   }else{
    video=number((await api('me/video_reels',{upload_phase:'start'},true)).video_id);
@@ -147,12 +167,13 @@ export async function publish(j,channel,{api,ids,send,upload,delay=wait}){
   let result;
   if(ig)result=number((await api(ids.ig+'/media_publish',{creation_id:video},true)).id);
   else{
-   const res=await api('me/video_reels',{video_id:video,upload_phase:'finish',video_state:'PUBLISHED',description:j.caption},true);
+   const res=await api('me/video_reels',{video_id:video,upload_phase:'finish',video_state:'PUBLISHED',description:j.caption,...(paw?{is_ai_generated:'true'}:{})},true);
    need(res.success);result=video;
   }
   await act('finish',{state:'sent',result});
   if(ig)try{
-   const info=await api(result,{fields:'media_audio_type'});
+   const info=await api(result,{fields:paw?'media_audio_type,is_ai_generated':'media_audio_type'});
+   if(paw)console.log('AI_LABEL',info.is_ai_generated?'confirmed':'pending');
    console.log('AUDIO_VERIFY',info.media_audio_type==='MUSIC'?'music':info.media_audio_type==='ORIGINAL_SOUND'?'original':'pending');
   }catch{console.log('AUDIO_VERIFY pending')}
   return true;
@@ -166,11 +187,12 @@ async function run(config){
  const kst=n=>new Date(Date.now()+32400000+n).toISOString().slice(0,10);
  const dates=[...new Set([-600000,0,360000].map(kst))];
  const all=[];
+ const paw=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')).head_commit?.message?.startsWith('Dispatch paw ');
  for(const date of dates){
-  const send=b=>desk(date,b);
+  const send=b=>desk((paw?'paw/':'')+date,b);
   const {list}=await send({action:'list'});
   for(const j of list){
-   need(['issuepan','moneysunbae'].includes(j.acc)&&j.id.startsWith(date+'__ig__'+j.acc+'__')&&/^[a-f0-9]{64}$/.test(j.grant));
+   need((paw?j.acc==='pawpick'&&j.id===date+'__ig__pawpick__03':['issuepan','moneysunbae'].includes(j.acc))&&j.id.startsWith(date+'__ig__'+j.acc+'__')&&/^[a-f0-9]{64}$/.test(j.grant));
    all.push((async()=>{
     const token=need(process.env['IG_TOKEN_'+j.acc.toUpperCase()]);
     const api=graph(token),ids=await identify(api,config[j.acc]);
@@ -183,10 +205,14 @@ async function run(config){
  const settled=await Promise.allSettled(all);
  need(settled.every(r=>r.status==='fulfilled'&&r.value));
  // Deployment readiness without a publication grant. No caption, track or token in logs.
- if(!all.length)for(const acc of ['issuepan','moneysunbae']){
+ if(!all.length)for(const acc of paw?['pawpick']:['issuepan','moneysunbae']){
   try{
    const api=graph(need(process.env['IG_TOKEN_'+acc.toUpperCase()]));
    const ids=await identify(api,config[acc]);
+   if(paw){
+    await guard(api,ids,'ig');await guard(api,ids,'fb');
+    console.log('CATALOG identity-and-both-read-ok');
+   }
    const sample=await api('ig_audio',{audio_type:'music',user_id:ids.ig,search_query:'piano'});
    console.log('CATALOG',catalogRows(sample).length?'ready':'empty');
   }catch(e){console.log('CATALOG',safe(e))}

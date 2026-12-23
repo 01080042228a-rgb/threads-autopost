@@ -104,7 +104,7 @@ export function pawMusic(j){
  /뛰|달려|산책|신나/.test(text)?['upbeat','playful']:['playful','cute'];
  return [...preferred,...mood.map(term=>({term}))];
 }
-export async function selectAudio(api,ig,j){
+export async function selectAudio(api,ig,j,choice={}){
  const terms=j.acc==='pawpick'?pawMusic(j):musicTerms(j.caption).map(term=>({term}));
  const key=[...j.id].reduce((n,c)=>(n*31+c.codePointAt(0))>>>0,0);
  for(const {term,artist,preferred} of terms){
@@ -114,18 +114,18 @@ export async function selectAudio(api,ig,j){
   if(preferred){
    const clean=s=>norm(s).replace(/[\p{P}\p{S}]/gu,'');
    const found=allowed.find(x=>clean(x.title)===clean(term)&&(!artist||artist.split(/[,&]/).every(a=>clean(x.artist).includes(clean(a)))));
-   if(found)return found.id;
+   if(found){Object.assign(choice,found,{term});return found.id}
    continue;
   }
   const exact=allowed.filter(x=>x.title.replace(/[-_]/g,' ').includes(term));
   const pool=(exact.length?exact:allowed).filter(x=>x.id!==j.excludeTrack);
-  if(pool.length)return pool[key%pool.length].id;
+  if(pool.length){Object.assign(choice,pool[key%pool.length],{term});return choice.id}
  }
  return null;
 }
-async function instagramContainer(api,ig,j,video_url,delay,deadline){
- let track=null;
- try{track=await selectAudio(api,ig,j)}catch{}
+async function instagramContainer(api,ig,j,video_url,delay,deadline,onAudio){
+ let track=null;const choice={};
+ try{track=await selectAudio(api,ig,j,choice)}catch{}
  // Only a draft container is created here. No retry ever calls media_publish twice.
  if(j.comic)need(track,'unavailable');
  for(const music of j.comic?[true,true]:track?[true,false]:[false]){
@@ -139,7 +139,7 @@ async function instagramContainer(api,ig,j,video_url,delay,deadline){
    for(let n=0;;n++){
     need(Date.now()<deadline&&n<60,'expired');
     const status=(await api(draft,{fields:'status_code'})).status_code;
-    if(status==='FINISHED'){console.log(music?'AUDIO catalog':'AUDIO silent');return draft}
+    if(status==='FINISHED'){onAudio?.(music?choice:null);console.log(music?'AUDIO catalog':'AUDIO silent');return draft}
     need(status==='IN_PROGRESS'&&(!music||Date.now()<j.due+(j.comic?300000:60000)),'processing');await delay(10000);
    }
    }catch(e){
@@ -148,7 +148,44 @@ async function instagramContainer(api,ig,j,video_url,delay,deadline){
   }
  }
 }
-export async function publish(j,channel,{api,ids,send,upload,delay=wait}){
+// The desktop alone can sign a mix. Never create a second Page upload.
+export async function facebookSource(j,send,sound,delay=wait){
+ const fallback={grant:j.grant,mode:'silent'};
+ if(!j.fbMusic||!sound||j.comic)return fallback;
+ const until=Math.min(j.due+45000,Date.now()+75000);
+ if(until-Date.now()<10000)return fallback;
+ const timed=async(p,ms)=>{
+  let t;
+  try{return await Promise.race([p,new Promise(resolve=>{t=setTimeout(()=>resolve(null),ms)})])}
+  finally{clearTimeout(t)}
+ };
+ try{
+  const choice=await timed(sound,Math.min(40000,until-Date.now()-8000));
+  const key=x=>typeof x==='string'&&x.length<=160?x:'';
+  const term=key(choice?.term)||(j.acc==='pawpick'?pawMusic(j).find(x=>!x.preferred)?.term:musicTerms(j.caption)[0]);
+  if(!term)return fallback;
+  const msg={action:'sound',id:j.id,channel:'fb',term,title:key(choice?.title),artist:key(choice?.artist)};
+  for(let n=0;n<10&&Date.now()<until;n++){
+   if(n)await delay(3000);
+   if(Date.now()>=until)break;
+   const r=await timed(send(msg),until-Date.now());
+   if(!r?.ok)break;
+   if(r.grant){
+    if(/^[a-f0-9]{64}$/.test(r.grant)&&r.grant!==j.grant&&['exact','mood'].includes(r.mode))return r;
+    break;
+   }
+  }
+ }catch{}
+ return fallback;
+}
+export async function publishPair(j,env){
+ const pair={...env};
+ if(j.fbMusic&&!j.comic&&j.targets.includes('fb')&&j.targets.includes('ig'))
+  pair.sound=new Promise(resolve=>{pair.onAudio=resolve});
+ const results=await Promise.all(j.targets.map(k=>publish(j,k,pair)));
+ return results.every(Boolean);
+}
+export async function publish(j,channel,{api,ids,send,upload,delay=wait,sound,onAudio}){
  const ig=channel==='ig',act=(action,more={})=>send({action,id:j.id,channel,...more}).then(x=>need(x.ok,'denied'));
  let begun=false,attempted=false;
  try{
@@ -161,10 +198,13 @@ export async function publish(j,channel,{api,ids,send,upload,delay=wait}){
   await guard(api,ids,channel,j.caption);
   let video;
   if(ig){
-   video=await instagramContainer(api,ids.ig,j,video_url,delay,deadline);
+   video=await instagramContainer(api,ids.ig,j,video_url,delay,deadline,onAudio);
   }else{
+   const source=await facebookSource(j,send,sound,delay);
+   if(j.fbMusic)console.log('FB_AUDIO',source.mode);
+   need(Date.now()<deadline,'expired');
    video=number((await api('me/video_reels',{upload_phase:'start'},true)).video_id);
-   await upload(video,video_url);
+   await upload(video,video_url.replace('/'+j.grant+'.mp4','/'+source.grant+'.mp4'));
   }
   if(j.due>Date.now())await delay(j.due-Date.now());
   await guard(api,ids,channel,j.caption);
@@ -188,7 +228,7 @@ export async function publish(j,channel,{api,ids,send,upload,delay=wait}){
   if(begun)await act('finish',{state:'unknown'}).catch(()=>{});
   else if(!attempted)await act('hold',{duplicate:e.message==='duplicate'}).catch(()=>{});
   return false;
- }
+ }finally{if(ig)onAudio?.(null)}
 }
 async function run(config){
  const kst=n=>new Date(Date.now()+32400000+n).toISOString().slice(0,10);
@@ -207,8 +247,7 @@ async function run(config){
     const token=need(process.env['IG_TOKEN_'+j.acc.toUpperCase()]);
     const api=graph(token),ids=await identify(api,config[j.acc]);
     const env={api,ids,send,upload:(video,url)=>transfer(token,video,url)};
-    const results=await Promise.all(j.targets.map(k=>publish(j,k,env)));
-    return results.every(Boolean);
+    return publishPair(j,env);
    })());
   }
  }

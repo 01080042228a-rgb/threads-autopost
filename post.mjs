@@ -48,6 +48,7 @@ const errors = [];
 const done = [];
 const BLOCK_RE = /API access blocked|access token|OAuth|session has expired|has not authorized/i;
 const blocked = new Set();
+let blockReason = '';
 const moved = [];
 // 그날(day=YYYY-MM-DD, KST) 슬롯 중 지금 이후이고, 같은 계정 그날 글(wait·done)이 안 쓰는 첫 시각
 function nextFreeSlot(slots, day, posts) {
@@ -116,7 +117,7 @@ for (const [acc, info] of Object.entries(config.accounts)) {
       } catch (e) {
         // 2026-12-09: 계정·앱 단위 차단("API access blocked", 토큰 만료 등)은 글 탓이 아니라서 횟수를 세지 않고 wait로 둬요.
         // 사용자가 developers.facebook.com에 로그인해 확인을 통과하면 다음 실행에서 자동으로 올라가요(3시간 안).
-        if (BLOCK_RE.test(e.message)) { blocked.add(acc); console.error(`${acc}: 계정 차단 — ${e.message}`); break; }
+        if (BLOCK_RE.test(e.message)) { blocked.add(acc); blockReason ||= String(e.message).replace(/[A-Za-z0-9_-]{40,}/g, '…').slice(0, 160); console.error(`${acc}: 계정 차단 — ${e.message}`); break; }
         p.tries = (p.tries || 0) + 1;
         if (p.tries >= 3) p.status = 'error';
         p.error = String(e.message).slice(0, 300);
@@ -130,21 +131,22 @@ for (const [acc, info] of Object.entries(config.accounts)) {
 }
 if (LIVE && !blocked.size) await replies();
 if (LIVE && !blocked.size) await deletes();
-// 차단 알림: 같은 차단은 2시간에 한 번만 (15분마다 알림 폭탄 방지). 풀리면 "풀림" 한 번
+// 차단 알림: 같은 차단은 처음 한 번만 (2026-12-25 사용자 "로그인도 여러번 요구하지마"). 실제로 글이 올라가야 "풀림"을 한 번 알려요
 {
   const sf = path.join('queue', 'block_state.json'); // queue 안에 둬야 워크플로가 커밋해요
   const st = fs.existsSync(sf) ? JSON.parse(fs.readFileSync(sf, 'utf8')) : {};
   let ch = false;
   if (blocked.size) {
     if (!st.since) { st.since = new Date().toISOString(); ch = true; }
-    if (!st.notifiedAt || Date.now() - Date.parse(st.notifiedAt) > 2 * 3600000) {
+    if (st.reason !== blockReason) { st.reason = blockReason; ch = true; }
+    if (!st.notifiedAt) {
       await notify(`🚫 스레드 발행이 Meta에서 막혔어요 (${[...blocked].join(', ')})
 글은 그대로 대기 중이에요. 폰이나 PC에서 developers.facebook.com 에 로그인해 '확인'을 통과하면 15분 안에 자동으로 올라가요.
 (3시간 넘게 밀린 글은 그날 남은 빈 시간으로 자동으로 다시 잡혀요)`);
       st.notifiedAt = new Date().toISOString(); ch = true;
     }
-  } else if (LIVE && st.since) {
-    await notify(`✅ 스레드 발행 차단이 풀렸어요. 대기 중이던 글을 올리고 있어요.`);
+  } else if (LIVE && st.since && posted) {
+    await notify(`✅ 스레드가 다시 올라가고 있어요. 따로 확인하실 것 없어요.\n방금 올린 글 ${posted}개\n${done.slice(0, posted).join('\n')}\n아직 남은 글도 자동으로 올라가요.`);
     for (const k of Object.keys(st)) delete st[k]; ch = true;
   }
   if (ch) fs.writeFileSync(sf, JSON.stringify(st, null, 2) + '\n');

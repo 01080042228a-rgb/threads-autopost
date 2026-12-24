@@ -26,29 +26,39 @@ jobs:
           set -euo pipefail
           [ -n "$APP_SECRET" ] || { echo "THREADS_APP_SECRET 비밀값이 없어요"; exit 1; }
           [ -n "$CODE_RAW" ] || { echo "THREADS_OAUTH_CODE 비밀값이 없어요"; exit 1; }
-          # 주소 전체를 붙여 넣었어도 code= 부분만 쓰고 끝의 #_ 는 떼요
-          code="$CODE_RAW"
-          case "$code" in *code=*) code="${code#*code=}"; code="${code%%&*}";; esac
-          code="${code%%#*}"
-          echo "::add-mask::$code"
-          short=$(curl -s -X POST https://graph.threads.net/oauth/access_token \
-            --data-urlencode "client_id=$APP_ID" --data-urlencode "client_secret=$APP_SECRET" \
-            --data-urlencode "grant_type=authorization_code" --data-urlencode "redirect_uri=$REDIRECT" \
-            --data-urlencode "code=$code")
-          st=$(echo "$short" | jq -r '.access_token // empty')
-          [ -n "$st" ] || { echo "코드 교환 실패: $(echo "$short" | jq -c '.error // .' | head -c 300)"; exit 1; }
-          echo "::add-mask::$st"
-          long=$(curl -s -G https://graph.threads.net/access_token \
-            --data-urlencode "grant_type=th_exchange_token" --data-urlencode "client_secret=$APP_SECRET" \
-            --data-urlencode "access_token=$st")
-          lt=$(echo "$long" | jq -r '.access_token // empty')
-          [ -n "$lt" ] || { echo "장기 토큰 교환 실패: $(echo "$long" | jq -c '.error // .' | head -c 300)"; exit 1; }
-          echo "::add-mask::$lt"
-          user=$(curl -s -G https://graph.threads.net/v1.0/me --data-urlencode "fields=username" --data-urlencode "access_token=$lt" | jq -r '.username // empty')
-          case "$user" in
-            issuepan.kr) name=ISSUEPAN ;;
-            money.sunbae) name=MONEYSUNBAE ;;
-            *) echo "모르는 계정이에요: $user"; exit 1 ;;
-          esac
-          gh secret set "THREADS_TOKEN_$name" --repo "$REPO" --body "$lt"
-          echo "$user → THREADS_TOKEN_$name 저장 완료 (삭제 권한 포함 토큰)"
+          # 여러 계정의 주소를 한 칸에 줄바꿈으로 넣을 수 있어요 (2026-12-25). 주소 전체여도 code= 부분만 써요
+          ok=0; bad=0
+          exchange() {
+            local code="$1" short st long lt user name
+            case "$code" in *code=*) code="${code#*code=}"; code="${code%%&*}";; esac
+            code="${code%%#*}"
+            [ -n "$code" ] || return 1
+            echo "::add-mask::$code"
+            short=$(curl -s -X POST https://graph.threads.net/oauth/access_token \
+              --data-urlencode "client_id=$APP_ID" --data-urlencode "client_secret=$APP_SECRET" \
+              --data-urlencode "grant_type=authorization_code" --data-urlencode "redirect_uri=$REDIRECT" \
+              --data-urlencode "code=$code")
+            st=$(echo "$short" | jq -r '.access_token // empty')
+            [ -n "$st" ] || { echo "코드 교환 실패: $(echo "$short" | jq -c '.error_message // .error.message // "응답 확인 필요"' | head -c 200)"; return 1; }
+            echo "::add-mask::$st"
+            long=$(curl -s -G https://graph.threads.net/access_token \
+              --data-urlencode "grant_type=th_exchange_token" --data-urlencode "client_secret=$APP_SECRET" \
+              --data-urlencode "access_token=$st")
+            lt=$(echo "$long" | jq -r '.access_token // empty')
+            [ -n "$lt" ] || { echo "장기 토큰 교환 실패: $(echo "$long" | jq -c '.error.message // "응답 확인 필요"' | head -c 200)"; return 1; }
+            echo "::add-mask::$lt"
+            user=$(curl -s -G https://graph.threads.net/v1.0/me --data-urlencode "fields=username" --data-urlencode "access_token=$lt" | jq -r '.username // empty')
+            case "$user" in
+              issuepan.kr) name=ISSUEPAN ;;
+              money.sunbae) name=MONEYSUNBAE ;;
+              pawpick.kr) name=PAWPICK ;;
+              *) echo "모르는 계정이에요: $user"; return 1 ;;
+            esac
+            gh secret set "THREADS_TOKEN_$name" --repo "$REPO" --body "$lt" || return 1
+            echo "::notice::$user 토큰 저장 완료"
+          }
+          for item in $CODE_RAW; do
+            if exchange "$item"; then ok=$((ok+1)); else bad=$((bad+1)); fi
+          done
+          echo "::notice::저장 $ok개, 실패 $bad개"
+          [ "$ok" -gt 0 ] && [ "$bad" -eq 0 ]

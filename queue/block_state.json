@@ -1,4 +1,5 @@
 {
   "since": "2026-12-24T22:30:31.766Z",
-  "notifiedAt": "2026-12-24T22:30:31.766Z"
+  "notifiedAt": "2026-12-24T22:30:31.766Z",
+  "reason": "Error validating access token: The session has been invalidated because the user changed their password or Facebook has changed the session for security reasons"
 }

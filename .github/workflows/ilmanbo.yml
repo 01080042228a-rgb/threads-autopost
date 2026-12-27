@@ -1,0 +1,33 @@
+name: pawpick-approved
+on:
+  workflow_run:
+    workflows: [threads-autopost]
+    types: [requested]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ilmanbo.yml','pawpick-approved.mjs']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: pawpick-approved
+  cancel-in-progress: false
+jobs:
+  deliver:
+    if: github.event_name == 'push' || (github.event.workflow_run.event == 'schedule' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check connection or deliver one approved item
+        env:
+          THREADS_TOKEN_PAWPICK: ${{ secrets.THREADS_TOKEN_PAWPICK }}
+          LIVE: ${{ github.event_name == 'workflow_run' && vars.LIVE || '0' }}
+        run: node pawpick-approved.mjs

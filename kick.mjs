@@ -6,15 +6,18 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pcLock } from './pc-lock.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const LOG = path.join(dir, '..', 'threads-kick.log');
 const REPO = '01080042228a-rgb/threads-autopost';
 const WINDOW_MIN = 170; // post.mjs 의 LATE_LIMIT(180분)보다 조금 짧게
 const log = m => fs.appendFileSync(LOG, `${new Date().toISOString()} ${m}\n`);
-const git = c => execSync(`git ${c}`, { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+const git = c => execSync(`git ${c}`, { cwd: dir, windowsHide: true, timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
 
 try {
+  // 승인 예약과 동시에 git을 쓰면 한쪽이 실패해요(2026-12-27 07:06). 같은 잠금을 써요.
+  if (!await pcLock()) { log('skip(승인 처리 중)'); process.exit(0); }
   git('pull --rebase -q');
   const now = Date.now(), due = [];
   const qdir = path.join(dir, 'queue');
@@ -36,7 +39,7 @@ try {
 
   // 이미 돌거나 기다리는 실행이 있으면 건너뛰기
   for (const st of ['in_progress', 'queued']) {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/runs?status=${st}&per_page=1`, { headers: { 'User-Agent': 'threads-kick' } });
+    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/runs?status=${st}&per_page=1`, { headers: { 'User-Agent': 'threads-kick' }, signal: AbortSignal.timeout(20000) });
     if (r.ok && (await r.json()).total_count > 0) { log(`skip(${st}) ${due.join(', ')}`); process.exit(0); }
   }
 

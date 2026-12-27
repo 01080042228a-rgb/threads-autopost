@@ -26,5 +26,8 @@ for (const pick of picks) {
 }
 git('add', 'queue');
 try { git('commit', '-q', '-m', `승인 예약 ${date} ${picks.join(' ')}`); } catch { console.log('바뀐 것 없음'); }
-git('push', '-q');
+// GitHub 발행기가 그 사이 상태를 올렸으면 받아서 다시 push 해요.
+for (let i = 1; ; i++) {
+  try { git('push', '-q'); break; } catch (e) { if (i === 3) throw e; git('pull', '--rebase', '-q'); }
+}
 console.log('예약 완료: GitHub이 시각표대로 올려요(LIVE=1일 때).');

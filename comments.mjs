@@ -9,6 +9,7 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
+import { pcLock } from './pc-lock.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const git = (...a) => execFileSync('git', a, { cwd: root, stdio: 'inherit' });
@@ -24,6 +25,7 @@ const write = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2) + '\n');
 const draftFile = process.env.REPLIES_DRAFT || path.join(root, 'replies_draft.json');
 
 if (cmd === 'list') {
+  if (!await pcLock()) { console.error('다른 예약 작업이 진행 중이에요. 잠시 뒤 다시 실행해 주세요.'); process.exit(1); }
   git('pull', '--rebase', '-q');
   const out = [];
   const want = process.argv.slice(3);

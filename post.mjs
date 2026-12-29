@@ -3,6 +3,7 @@
 // 안전장치: 저장소 변수 LIVE=1 일 때만 실제로 올려요. 그 밖에는 무엇을 올릴지 기록만 해요.
 import fs from 'fs';
 import path from 'path';
+import { markOwnerAnswered, readConversation } from './owner-replies.mjs';
 
 const API = 'https://graph.threads.net/v1.0';
 const LIVE = process.env.LIVE === '1';
@@ -177,13 +178,15 @@ async function replies() {
     let me;
     try { me = await call('GET', `${API}/me`, { fields: 'id,username', access_token: token }); } catch (e) { errors.push(`${acc} 댓글: ${e.message}`); continue; }
     if (me.username !== info.username) continue;
-    // 1) 승인된 답글 달기 (한 번에 계정당 5개까지)
+    // 1) 승인된 답글 달기 (한 번에 계정당 5개까지). 그 사이 사용자가 직접 답한 댓글은 달지 않아요.
     const qf = path.join(dir, 'reply_queue.json');
     if (fs.existsSync(qf)) {
       const q = JSON.parse(fs.readFileSync(qf, 'utf8'));
       let ch = false;
       for (const r of q.filter(r => r.status === 'wait').slice(0, 5)) {
         try {
+          const own = await call('GET', `${API}/${r.comment_id}/replies`, { fields: 'id,username', access_token: token }).catch(() => ({}));
+          if ((own.data || []).some(x => x.username === info.username)) { r.status = 'skipped'; r.by = 'owner'; ch = true; continue; }
           const c = await call('POST', `${API}/${me.id}/threads`, { media_type: 'TEXT', text: r.text, reply_to_id: r.comment_id, access_token: token });
           await sleep(3000);
           const pub = await call('POST', `${API}/${me.id}/threads_publish`, { creation_id: c.id, access_token: token });
@@ -203,24 +206,30 @@ async function replies() {
     const known = fs.existsSync(cf) ? JSON.parse(fs.readFileSync(cf, 'utf8')) : [];
     const seen = new Set(known.map(c => c.id));
     const since = Date.now() - 3 * 86400000;
-    let added = 0;
+    // 오래된 글은 하루 두 번(한국 5시·11시)만, 답 안 한 댓글이 남은 글만 다시 확인해요.
+    const deep = [2, 20].includes(new Date().getUTCHours());
+    const open = new Set(known.filter(c => c.status === 'new' && Date.parse(c.timestamp) > Date.now() - 30 * 86400000).map(c => `${c.post_day}|${c.post_no}`));
+    let added = 0, answered = 0;
     for (const day of fs.readdirSync(dir).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))) {
       const file = path.join(dir, day, 'posts.json');
       if (!fs.existsSync(file)) continue;
       for (const p of JSON.parse(fs.readFileSync(file, 'utf8'))) {
-        if (p.status !== 'done' || !p.id || Date.parse(p.posted_at || p.at) < since) continue;
+        if (p.status !== 'done' || !p.id || (Date.parse(p.posted_at || p.at) < since && !(deep && open.has(`${day}|${p.no}`)))) continue;
         try {
-          const res = await call('GET', `${API}/${p.id}/conversation`, { fields: 'id,text,username,timestamp', reverse: 'false', access_token: token });
-          for (const c of res.data || []) {
+          const conv = await readConversation(after => call('GET', `${API}/${p.id}/conversation`, { fields: 'id,text,username,timestamp,replied_to', reverse: 'false', ...(after ? { after } : {}), access_token: token }));
+          for (const c of conv) {
             if (seen.has(c.id) || c.username === info.username) continue;
             known.push({ id: c.id, post_no: p.no, post_day: day, post_text: p.text.slice(0, 80), username: c.username, text: c.text || '', timestamp: c.timestamp, status: 'new' });
             seen.add(c.id); added++;
           }
+          answered += markOwnerAnswered(known, conv, info.username);
         } catch (e) { errors.push(`${acc} ${day} ${p.no} 댓글 읽기: ${String(e.message).slice(0, 150)}`); break; }
         await sleep(500);
       }
     }
-    if (added) { fs.writeFileSync(cf, JSON.stringify(known, null, 2) + '\n'); newCount.push(`${info.username} ${added}개`); }
+    if (added || answered) fs.writeFileSync(cf, JSON.stringify(known, null, 2) + '\n');
+    if (added) newCount.push(`${info.username} ${added}개`);
+    if (answered) console.log(`직접 답한 댓글 ${info.username} ${answered}개 → 답함`);
   }
   // 2026-12-09 사용자 결정(텔레그램 알림 줄이기): 새 댓글 알림은 보내지 않아요. 13:00 답글 초안 알림에서 한 번에 봐요
   if (newCount.length) console.log(`새 댓글: ${newCount.join(', ')}`);

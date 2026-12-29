@@ -10,6 +10,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { pcLock } from './pc-lock.mjs';
+import { dropAnswered } from './owner-replies.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const git = (...a) => execFileSync('git', a, { cwd: root, stdio: 'inherit' });
@@ -35,6 +36,9 @@ if (cmd === 'list') {
   }
   console.log(JSON.stringify(out, null, 2));
   console.log(`새 댓글 ${out.length}개`);
+  // 사용자가 휴대폰에서 직접 답한 댓글의 초안은 지워요 (2026-12-30 사용자 결정)
+  const drafts = read(draftFile), left = dropAnswered(drafts, acc => read(path.join(root, 'queue', acc, 'comments.json')));
+  if (left.length < drafts.length) { write(draftFile, left); console.log(`직접 답한 댓글 초안 ${drafts.length - left.length}개 뺌`); }
 } else if (cmd === 'approve' || cmd === 'skip') {
   const drafts = read(draftFile);
   const pick = /^(전부|all)$/i.test(arg || '') ? drafts.map(d => d.n) : String(arg || '').split(',').map(Number);

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {due,threadReactions,igReactions} from './reactions.mjs';
 const hour=3600000;
 const canonical=s=>String(s||'').normalize('NFC').replace(/[\s\u200b\ufeff]+/g,'');
 const fingerprint=s=>crypto.createHash('sha256').update(canonical(s)).digest('hex');
@@ -15,7 +16,7 @@ export function seal(data,key){
 }
 async function get(channel,token,route,params){
  const host=channel==='ig'?'https://graph.facebook.com/v27.0/':'https://graph.threads.net/v1.0/';
- if(!/^(me|[0-9]+)(\/(media|insights))?$/.test(route))throw Error('id');
+ if(!/^(me|[0-9]+)(\/(media|insights|conversation|replies|comments))?$/.test(route))throw Error('id');
  const url=new URL(host+route);url.search=new URLSearchParams(params);
  let response;
  for(let attempt=0;attempt<2;attempt++){
@@ -29,9 +30,9 @@ async function get(channel,token,route,params){
  if(!response.ok||value.error)throw Error(({190:'auth',10:'permission',200:'permission',100:'fields',4:'limit',17:'limit',32:'limit'})[value.error?.code]||'unavailable');
  return value;
 }
-export function posts(acc){
+export function posts(acc,days=7){
  const out=[];
- for(const day of fs.readdirSync('queue/'+acc).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort().slice(-7)){
+ for(const day of fs.readdirSync('queue/'+acc).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort().slice(-days)){
   try{
    for(const p of JSON.parse(fs.readFileSync('queue/'+acc+'/'+day+'/posts.json','utf8')))
     if(p.status==='done'&&p.id&&p.posted_at)out.push({id:p.id,timestamp:p.posted_at,text:p.text,media_type:p.image?'IMAGE':'TEXT'});
@@ -116,6 +117,15 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const from=process.env.GITHUB_EVENT_NAME==='push'?now-24*hour:Math.max(now-24*hour,Math.min(now-2*hour,prior-60000));
   const results=await Promise.all(names.flatMap(acc=>['ig','thread'].map(ch=>collect(acc,ch,config[acc],process.env[(ch==='ig'?'IG':'THREADS')+'_TOKEN_'+acc.toUpperCase()],now,from))));
   const roles=fs.existsSync('roles.local')?JSON.parse(fs.readFileSync('roles.local','utf8')):null;
-  fs.writeFileSync('result.sealed',seal({v:1,now,results,roles},key),{flag:'wx'});
+  // 댓글 반응은 따로 읽어요. 실패해도 위 성과 수집은 그대로 저장돼요.
+  let reactions=null;
+  if(due(now,prior,process.env.GITHUB_EVENT_NAME))try{
+   const until=Date.now()+150000;
+   reactions=await Promise.all(names.flatMap(acc=>{
+    const token=ch=>process.env[ch+'_TOKEN_'+acc.toUpperCase()];
+    return [threadReactions(acc,config[acc],token('THREADS'),now,get,posts(acc,60),until),igReactions(acc,config[acc],token('IG'),now,get,fingerprint,until)];
+   }));
+  }catch{reactions=null}
+  fs.writeFileSync('result.sealed',seal({v:1,now,results,roles,...(reactions?{reactions}:{})},key),{flag:'wx'});
  }catch{console.error('Collection could not complete.');process.exitCode=1}
 }

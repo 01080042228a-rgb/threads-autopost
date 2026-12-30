@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['read-results.mjs', 'insights-public.pem', '.github/workflows/insights.yml']
+    paths: ['read-results.mjs', 'reactions.mjs', 'insights-public.pem', '.github/workflows/insights.yml']
 permissions:
   contents: write
 concurrency:

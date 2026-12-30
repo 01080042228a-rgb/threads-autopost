@@ -2,7 +2,9 @@
 // 두 계정을 한 번에: node approve.mjs 2026-12-09 머니선배=전부 이슈판=01,07
 //   계정 이름: 머니선배·머니·moneysunbae / 이슈판·이슈·issuepan,  번호: 전부(all) 또는 02,04
 // 사용자가 채팅에서 직접 승인한 번호만 넣어요. 승인 없이 실행하지 않아요.
+import fs from 'fs';
 import path from 'path';
+import { retime } from './late-time.mjs';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
@@ -23,6 +25,13 @@ for (const pick of picks) {
   if (!/^(전부|all)$/i.test(nos)) args.push(nos);
   args.push('--no-push');
   execFileSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
+  // 예정 시각이 이미 지난 글은 그날 새 시각으로 (2026-12-30 사용자 결정)
+  const file = path.join(root, 'queue', acc, date, 'posts.json'), posts = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const moved = retime(posts, /^(전부|all)$/i.test(nos) ? null : nos.split(','), date, Date.now());
+  if (moved.length) {
+    fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');
+    console.log('새 시각: ' + moved.map(m => `${m.no} ${m.from} → ${m.to}`).join(', '));
+  }
 }
 git('add', 'queue');
 try { git('commit', '-q', '-m', `승인 예약 ${date} ${picks.join(' ')}`); } catch { console.log('바뀐 것 없음'); }

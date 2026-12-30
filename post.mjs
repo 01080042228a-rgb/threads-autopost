@@ -3,6 +3,7 @@
 // 안전장치: 저장소 변수 LIVE=1 일 때만 실제로 올려요. 그 밖에는 무엇을 올릴지 기록만 해요.
 import fs from 'fs';
 import path from 'path';
+import { lateTime } from './late-time.mjs';
 import { markOwnerAnswered, readConversation } from './owner-replies.mjs';
 
 const API = 'https://graph.threads.net/v1.0';
@@ -76,7 +77,7 @@ for (const [acc, info] of Object.entries(config.accounts)) {
       if (due > now) continue;
       if (now - due > LATE_LIMIT_MIN * 60000) {
         // 2026-12-10 사용자 결정("전부 적용"): 3시간 넘게 밀린 글은 버리지 않고 그날 남은 빈 슬롯으로 다시 잡아요. 빈 슬롯이 없을 때만 late.
-        const slot = nextFreeSlot(info.thread_slots || [], day, posts);
+        const slot = nextFreeSlot(info.thread_slots || [], day, posts) || lateTime(posts, p.no, day, now);
         if (slot) { const from = p.at; p.rescheduled_from = p.rescheduled_from || from; p.at = slot; changed = true; moved.push(`${info.username} ${p.no}: ${from.slice(11, 16)} → ${slot.slice(11, 16)}`); continue; }
         p.status = 'late'; changed = true; errors.push(`${acc} ${day} ${p.no}: 예정 시각보다 3시간 넘게 늦었고 오늘 남은 빈 시간이 없어서 안 올렸어요(late)`); continue;
       }

@@ -54,7 +54,7 @@ export async function threadReactions(acc, info, token, now, request, own, until
     for (const r of list.filter(r => id(r.id) && now - Date.parse(r.timestamp) >= day).slice(0, 80)) {
       if (Date.now() > until) { out.state = 'partial'; break; }
       const root = r.root_post?.id, by = r.root_post?.username;
-      const row = { id: id(r.id), root: id(root), parent: id(r.replied_to?.id), place: ids.has(String(root)) || by && same(by) ? 'own' : root && (by || known) ? 'other' : 'unknown', text: cut(r.text), time: Date.parse(r.timestamp), values: {} };
+      const row = { id: id(r.id), root: id(root), parent: id(r.replied_to?.id), place: ids.has(String(root)) || by && same(by) ? 'own' : root && (by || known) ? 'other' : 'unknown', text: cut(r.text), time: Date.parse(r.timestamp), ...(typeof r.has_replies === 'boolean' ? { answered: r.has_replies } : {}), values: {} };
       try {
         const v = await read(r.id + '/insights', { metric: 'views,likes,replies' });
         for (const m of v.data || []) { const n = count(m.values?.[0]?.value ?? m.total_value?.value); if (['views', 'likes', 'replies'].includes(m.name) && n !== null) row.values[m.name] = n; }

@@ -1343,7 +1343,8 @@
     "username": "j__daily.life",
     "text": "올해 중학교 입학!",
     "timestamp": "2026-12-30T12:30:24+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18139995595666485",
@@ -1375,7 +1376,8 @@
     "username": "chopper_nara",
     "text": "",
     "timestamp": "2026-12-30T12:38:34+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18654890857025425",
@@ -1395,7 +1397,8 @@
     "username": "ssingkong829",
     "text": "",
     "timestamp": "2026-12-30T12:43:25+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18159276736556040",
@@ -1405,7 +1408,8 @@
     "username": "dh7422",
     "text": "",
     "timestamp": "2026-12-30T12:48:42+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "17881513623583353",
@@ -1426,7 +1430,8 @@
     "username": "rab.ong",
     "text": "고별 간 우리 국수",
     "timestamp": "2026-12-30T12:57:09+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18102536342406897",
@@ -1436,7 +1441,8 @@
     "username": "winter._.wondercat",
     "text": "",
     "timestamp": "2026-12-30T13:00:15+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "17970235290233435",
@@ -1457,7 +1463,8 @@
     "username": "phjhj9975",
     "text": "",
     "timestamp": "2026-12-30T13:07:09+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18108745421384856",
@@ -1467,7 +1474,8 @@
     "username": "seo._.j2",
     "text": "",
     "timestamp": "2026-12-30T13:26:23+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "17871876564677850",
@@ -1477,7 +1485,8 @@
     "username": "baejeonghyeon51",
     "text": "난 그림으로...",
     "timestamp": "2026-12-30T13:29:59+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "17891834622626575",
@@ -1497,6 +1506,90 @@
     "username": "hyo_0827",
     "text": "초집중 ㅋㅋㅋㅋ 간식주기 바로전ㅋㅋㅋ\n언넝죠!!! ㅋㅋㅋㅋ",
     "timestamp": "2026-12-30T14:00:04+0000",
+    "status": "answered",
+    "by": "owner"
+  },
+  {
+    "id": "17912370321392627",
+    "post_no": "04",
+    "post_day": "2026-12-30",
+    "post_text": "폰 배경 댕댕이 고양이로 해둔 사람 있어??\n자랑하고 싶으면 여기다 해주라 ㅋㅋㅋ",
+    "username": "che_rr.in",
+    "text": "지피티로 사진 넣고 만든거야! 덕질 얼마든지 환영해🤍",
+    "timestamp": "2026-12-30T14:09:58+0000",
+    "status": "answered",
+    "by": "owner"
+  },
+  {
+    "id": "18126297337958124",
+    "post_no": "04",
+    "post_day": "2026-12-30",
+    "post_text": "폰 배경 댕댕이 고양이로 해둔 사람 있어??\n자랑하고 싶으면 여기다 해주라 ㅋㅋㅋ",
+    "username": "chopper_nara",
+    "text": "전혀 온순하지 않아요ㅎㅎㅎㅎㅎㅎㅎㅎ",
+    "timestamp": "2026-12-30T14:12:20+0000",
+    "status": "answered",
+    "by": "owner"
+  },
+  {
+    "id": "18123226151274935",
+    "post_no": "04",
+    "post_day": "2026-12-30",
+    "post_text": "폰 배경 댕댕이 고양이로 해둔 사람 있어??\n자랑하고 싶으면 여기다 해주라 ㅋㅋㅋ",
+    "username": "chopper_nara",
+    "text": "",
+    "timestamp": "2026-12-30T14:15:42+0000",
+    "status": "answered",
+    "by": "owner"
+  },
+  {
+    "id": "18130386514910876",
+    "post_no": "04",
+    "post_day": "2026-12-30",
+    "post_text": "폰 배경 댕댕이 고양이로 해둔 사람 있어??\n자랑하고 싶으면 여기다 해주라 ㅋㅋㅋ",
+    "username": "chopper_nara",
+    "text": "학습효과죠ㅎㅎㅎㅎㅎㅎㅎ",
+    "timestamp": "2026-12-30T14:19:01+0000",
+    "status": "new"
+  },
+  {
+    "id": "17921383110476351",
+    "post_no": "04",
+    "post_day": "2026-12-30",
+    "post_text": "폰 배경 댕댕이 고양이로 해둔 사람 있어??\n자랑하고 싶으면 여기다 해주라 ㅋㅋㅋ",
+    "username": "chopper_nara",
+    "text": "얜 다른 애니까ㅎㅎㅎㅎㅎ",
+    "timestamp": "2026-12-30T14:19:44+0000",
+    "status": "new"
+  },
+  {
+    "id": "18128053627939867",
+    "post_no": "04",
+    "post_day": "2026-12-30",
+    "post_text": "폰 배경 댕댕이 고양이로 해둔 사람 있어??\n자랑하고 싶으면 여기다 해주라 ㅋㅋㅋ",
+    "username": "hodu_2106",
+    "text": "",
+    "timestamp": "2026-12-30T14:33:26+0000",
+    "status": "new"
+  },
+  {
+    "id": "18008263701012852",
+    "post_no": "04",
+    "post_day": "2026-12-30",
+    "post_text": "폰 배경 댕댕이 고양이로 해둔 사람 있어??\n자랑하고 싶으면 여기다 해주라 ㅋㅋㅋ",
+    "username": "che_rr.in",
+    "text": "진짜 애교둥이야ㅠㅠㅠ 내 아덜 ㅠㅠㅠㅠ",
+    "timestamp": "2026-12-30T14:33:28+0000",
+    "status": "new"
+  },
+  {
+    "id": "18141005941581138",
+    "post_no": "04",
+    "post_day": "2026-12-30",
+    "post_text": "폰 배경 댕댕이 고양이로 해둔 사람 있어??\n자랑하고 싶으면 여기다 해주라 ㅋㅋㅋ",
+    "username": "hyo_0827",
+    "text": "얘들 키우면서 블로그한참 했어서\n간식 영양제는 늘 끊이지 않았었다능😌",
+    "timestamp": "2026-12-30T14:38:32+0000",
     "status": "new"
   }
 ]

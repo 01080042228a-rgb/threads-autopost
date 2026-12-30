@@ -16,7 +16,7 @@ export function seal(data,key){
 }
 async function get(channel,token,route,params){
  const host=channel==='ig'?'https://graph.facebook.com/v27.0/':'https://graph.threads.net/v1.0/';
- if(!/^(me|[0-9]+)(\/(media|insights|conversation|replies|comments))?$/.test(route))throw Error('id');
+ if(!/^(me|[0-9]+)(\/(media|insights|conversation|replies|comments|threads))?$/.test(route))throw Error('id');
  const url=new URL(host+route);url.search=new URLSearchParams(params);
  let response;
  for(let attempt=0;attempt<2;attempt++){

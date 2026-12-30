@@ -32,12 +32,19 @@ export async function threadReactions(acc, info, token, now, request, own, until
     const me = await read('me', { fields: 'id,username' });
     if (!same(me.username)) throw Error('identity');
     const ids = new Set(own.map(p => String(p.id)));
+    // 휴대폰에서 직접 올린 글까지 '내 글'로 알아봐요. 목록을 못 읽으면 모르는 글로 남겨요.
+    let known = false;
+    try { for (const p of await pages(read, 'me/threads', { fields: 'id', limit: '100' }, 6)) ids.add(String(p.id)); known = true; } catch {}
     for (const p of own.filter(p => Date.parse(p.timestamp) > now - 8 * day)) {
       if (Date.now() > until) { out.state = 'partial'; break; }
       try {
         for (const c of await pages(read, p.id + '/conversation', { fields: 'id,text,username,timestamp,replied_to', reverse: 'false' }, 8))
           if (id(c.id)) out.comments.push({ id: id(c.id), post: String(p.id), parent: id(c.replied_to?.id), who: same(c.username) ? 'me' : mark(acc, c.username), text: cut(c.text), time: Date.parse(c.timestamp) });
-      } catch (e) { out.state = clean(e); if (['auth', 'permission', 'limit', 'network'].includes(out.state)) break; }
+      } catch (e) {
+        // 지운 글 하나 때문에 전체를 실패로 적지 않아요.
+        if (e.message === 'fields') { out.skipped = (out.skipped || 0) + 1; continue; }
+        out.state = clean(e); if (['auth', 'permission', 'limit', 'network'].includes(out.state)) break;
+      }
     }
     const params = { limit: '50', since: String(Math.floor((now - 14 * day) / 1000)) };
     let list;
@@ -47,7 +54,7 @@ export async function threadReactions(acc, info, token, now, request, own, until
     for (const r of list.filter(r => id(r.id) && now - Date.parse(r.timestamp) >= day).slice(0, 80)) {
       if (Date.now() > until) { out.state = 'partial'; break; }
       const root = r.root_post?.id, by = r.root_post?.username;
-      const row = { id: id(r.id), root: id(root), parent: id(r.replied_to?.id), place: ids.has(String(root)) || by && same(by) ? 'own' : by ? 'other' : 'unknown', text: cut(r.text), time: Date.parse(r.timestamp), values: {} };
+      const row = { id: id(r.id), root: id(root), parent: id(r.replied_to?.id), place: ids.has(String(root)) || by && same(by) ? 'own' : root && (by || known) ? 'other' : 'unknown', text: cut(r.text), time: Date.parse(r.timestamp), values: {} };
       try {
         const v = await read(r.id + '/insights', { metric: 'views,likes,replies' });
         for (const m of v.data || []) { const n = count(m.values?.[0]?.value ?? m.total_value?.value); if (['views', 'likes', 'replies'].includes(m.name) && n !== null) row.values[m.name] = n; }

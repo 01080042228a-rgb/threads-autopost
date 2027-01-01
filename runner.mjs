@@ -131,7 +131,8 @@ async function instagramContainer(api,ig,j,video_url,delay,deadline,onAudio){
  for(const music of j.comic?[true,true]:track?[true,false]:[false]){
   try{
    const params={media_type:'REELS',share_to_feed:'true',video_url,caption:j.caption};
-   if(j.acc==='pawpick')Object.assign(params,{is_ai_generated:'true',cross_post_to_threads:'false'});
+   // Meta asks for the AI label on photorealistic media only. Cartoons (comic) are exempt. 2027-01-01 user decision.
+   if(j.acc==='pawpick')Object.assign(params,{...(j.comic?{}:{is_ai_generated:'true'}),cross_post_to_threads:'false'});
    else if(j.ai===true)params.is_ai_generated='true';
    if(music)params.audio_configuration=JSON.stringify({audio_id:track,audio_volume:75,video_volume:0});
    need(Date.now()<deadline,'expired');
@@ -196,7 +197,7 @@ export async function publish(j,channel,{api,ids,send,upload,delay=wait,sound,on
  const ig=channel==='ig',act=(action,more={})=>send({action,id:j.id,channel,...more}).then(x=>need(x.ok,'denied'));
  let begun=false,attempted=false;
  try{
-  const paw=j.acc==='pawpick',ai=paw||j.ai===true;
+  const paw=j.acc==='pawpick',ai=paw&&!j.comic||j.ai===true;
   if(j.comic)need(paw&&channel==='ig'&&/^\d{4}-\d\d-\d\d__comic__pawpick__\d{4}-\d\d-\d\d$/.test(j.id)&&j.id.endsWith('__'+j.comic),'identity');
   else need((paw?/^\d{4}-\d\d-\d\d__ig__pawpick__03$/.test(j.id):['issuepan','moneysunbae'].includes(j.acc))&&['ig','fb'].includes(channel),'identity');
   const video_url=origin+(paw?'/social/paw/':'/social/')+j.id.slice(0,10)+'/'+j.grant+'.mp4';

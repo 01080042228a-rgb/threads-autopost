@@ -1816,7 +1816,8 @@
     "username": "ggolrangri",
     "text": "내 똥고양이",
     "timestamp": "2026-12-31T02:29:49+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "17919548676480494",
@@ -1846,7 +1847,8 @@
     "username": "chrome.day",
     "text": "우리집 그레이색들🩶",
     "timestamp": "2026-12-31T04:26:07+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18104580662217172",
@@ -1896,7 +1898,8 @@
     "username": "lun_zzang",
     "text": "칼이쓰마 있지만 애교는 백만점\n소풍중인 울애기~",
     "timestamp": "2026-12-31T06:57:06+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18204896416386110",
@@ -1927,7 +1930,8 @@
     "username": "irish_workout_82",
     "text": "투척",
     "timestamp": "2026-12-31T07:36:14+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "17919650172281874",
@@ -1947,7 +1951,8 @@
     "username": "sunny_e_tan",
     "text": "",
     "timestamp": "2026-12-31T07:57:54+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18124369565278735",
@@ -2047,7 +2052,8 @@
     "username": "hyeounil_kim",
     "text": "잠금화면은 움짤 배경은 쪼로록",
     "timestamp": "2026-12-31T11:26:01+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18159364315544387",
@@ -2127,7 +2133,8 @@
     "username": "gicanju",
     "text": "첫째랑둘째",
     "timestamp": "2026-12-31T21:48:51+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18087146693767595",
@@ -2207,7 +2214,8 @@
     "username": "ccums1771",
     "text": "미친ㅋㅋㅋㅋㅋ 아니 씁",
     "timestamp": "2027-01-01T07:10:16+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18660285238045439",
@@ -2237,7 +2245,8 @@
     "username": "hyunjin1z",
     "text": "어 근데 설득력있어.",
     "timestamp": "2027-01-01T10:02:53+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18132737387314642",
@@ -2247,7 +2256,8 @@
     "username": "toli_nyungie",
     "text": "이 따수움을 느끼길바라..🐈🐈",
     "timestamp": "2027-01-01T12:09:17+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "17878569339642231",
@@ -2257,7 +2267,8 @@
     "username": "flowerbeaing",
     "text": "그냥 가만히 있어두 귀여운뎅",
     "timestamp": "2027-01-01T12:18:36+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18294531700288103",
@@ -2267,7 +2278,8 @@
     "username": "goldrail7",
     "text": "시간이 없어. 새끼고양이를 팀장에게 던져~",
     "timestamp": "2027-01-01T12:49:03+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "17889316611526586",
@@ -2297,7 +2309,8 @@
     "username": "dong_brother_cat",
     "text": "날마다 행복해❤️",
     "timestamp": "2027-01-01T13:47:07+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "17947091493403796",
@@ -2307,7 +2320,8 @@
     "username": "yomji_dami",
     "text": "매일매일이 행복해요",
     "timestamp": "2027-01-01T13:53:30+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18047688587815496",
@@ -2317,7 +2331,8 @@
     "username": "bokgeel",
     "text": "스트레칭도 가르쳐주지\n얼마나 좋게요",
     "timestamp": "2027-01-01T14:14:03+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "17956752480055064",
@@ -2327,6 +2342,47 @@
     "username": "abyssi",
     "text": "팀장님 모시고 우리 사무실 미팅 올래? \n우린 영상 업체인데, \n사무실에 새 가족을 찾고 있는 고양이들이 있어. ㅋㅋㅋㅋㅋ\n들어오기는 쉬워도 나가기가 쉽지 않지. \n일단, 애들이 허락 해줘야 퇴근 가능해.",
     "timestamp": "2027-01-01T14:33:40+0000",
+    "status": "answered",
+    "by": "owner"
+  },
+  {
+    "id": "17922263151517447",
+    "post_no": "04",
+    "post_day": "2026-12-30",
+    "post_text": "폰 배경 댕댕이 고양이로 해둔 사람 있어??\n자랑하고 싶으면 여기다 해주라 ㅋㅋㅋ",
+    "username": "hyeounil_kim",
+    "text": "하루에 힘들었던 것들을 잊게 해주는 내 상비약들이야ㅋㅋㅋ",
+    "timestamp": "2027-01-01T15:48:59+0000",
+    "status": "new"
+  },
+  {
+    "id": "18165151660518623",
+    "post_no": "04",
+    "post_day": "2027-01-01",
+    "post_text": "아니 우리 팀장님 고양이 키울까말까 1년째 고민 중이래....\n말로는 안 되겠어 !!!!!\n냥이 키우면 이렇게 행복하다고 사진 댓글에 한 장씩만",
+    "username": "abyssi",
+    "text": "여기는 강서구야~! 소파도 두개나 있고, 안마의자도 있고, 이불도 있으니까… 칫솔과 수건은 챙겨오시고, 지하에 샤워시설도 쓸 수 있는지 알아볼게! ㅋㅋ\n\n춘자씨랑 봉구놈은 엄마집 마당냥이의 아가들인데, 아는분이 입양해 갔다가 3개월만에 파양했어…ㅠㅠ\n\n엄마집에는 애들 엄마와 이모냥을 입양하셨고, \n(이제 엄마냥과 합사는 불가능해…ㅠㅠ)\n우리집에는 20살 15살 아픈 냥이들이 있어서 오갈데 없이 사무실에서 임보중이야. ㅠㅠ\n한창 예쁘고 귀여울때라 빨리 가족 찾아주고 싶은데, 쉽지가 않네.\n\n농담 아니고, 진심. 팀장님 모시고 한번 와서 보고 가도 돼~! 본다고 꼭 키워야 하는건 아니니까…! \n단 추르는 하나 사와! ㅋㅋㅋㅋㅋㅋㅋ\n악귀들린 냥아치들을 경험하게 해줄게. \n아!!!, 마지막은 잊어… 애는 착해…",
+    "timestamp": "2027-01-01T15:48:24+0000",
+    "status": "new"
+  },
+  {
+    "id": "18115557272191558",
+    "post_no": "04",
+    "post_day": "2027-01-01",
+    "post_text": "아니 우리 팀장님 고양이 키울까말까 1년째 고민 중이래....\n말로는 안 되겠어 !!!!!\n냥이 키우면 이렇게 행복하다고 사진 댓글에 한 장씩만",
+    "username": "haaaaayyyeon",
+    "text": "매일 같이 기다려주고 나밖에 모르는 바보..",
+    "timestamp": "2027-01-01T15:57:40+0000",
+    "status": "new"
+  },
+  {
+    "id": "17909422626608903",
+    "post_no": "04",
+    "post_day": "2027-01-01",
+    "post_text": "아니 우리 팀장님 고양이 키울까말까 1년째 고민 중이래....\n말로는 안 되겠어 !!!!!\n냥이 키우면 이렇게 행복하다고 사진 댓글에 한 장씩만",
+    "username": "213rang",
+    "text": "아직도 고양이 없다구😱",
+    "timestamp": "2027-01-01T15:57:56+0000",
     "status": "new"
   }
 ]

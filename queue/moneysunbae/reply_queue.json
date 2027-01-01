@@ -300,9 +300,9 @@
     "comment_id": "17925745581274523",
     "to": "trand_soez",
     "text": "ㅋㅋㅋㅋ 흑 병원비....ㅠ 그러게요 나이들어서 안 아플거라는 보장이 없으니까.... 근데 연금 쓸 나이 되면 그때 물가로는 그것도 감당 불가할거 같아요 ㅠㅠㅠ 열심히 벌어야 하는 이유....",
-    "status": "wait",
+    "status": "error",
     "approved_at": "2027-01-01T09:56:23.624Z",
-    "tries": 2,
+    "tries": 3,
     "error": "The requested resource does not exist"
   },
   {

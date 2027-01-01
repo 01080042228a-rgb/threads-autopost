@@ -91,7 +91,7 @@ for (const [acc, info] of Object.entries(config.accounts)) {
           if (me.username !== info.username) throw new Error(`토큰 계정이 ${me.username}이에요 (기대: ${info.username})`);
         }
         if ([...p.text].length > 500) throw new Error(`글이 500자를 넘어요 (${[...p.text].length}자)`);
-        const c = await call('POST', `${API}/${me.id}/threads`, { ...(p.image ? { media_type: 'IMAGE', image_url: image } : { media_type: 'TEXT' }), text: p.text, ...(p.topic && { topic_tag: p.topic }), access_token: token });
+        const c = await call('POST', `${API}/${me.id}/threads`, { ...(p.image ? { media_type: 'IMAGE', image_url: image } : { media_type: 'TEXT' }), text: p.text, ...(p.topic && { topic_tag: p.topic }), ...(p.image && p.ai === true && { is_made_with_ai: 'true' }), access_token: token });
         let st = 'IN_PROGRESS';
         for (let i = 0; i < 12 && st === 'IN_PROGRESS'; i++) {
           await sleep(5000);

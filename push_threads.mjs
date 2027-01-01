@@ -48,6 +48,14 @@ for (const sec of md.split(/^(?=## \d{2} )/m)) {
   if (m) threads[m[1]] = m[2].trim();
 }
 
+// 이슈판 카드 배경이 AI로 만든 실사 연출인지 카드 기록으로 확인해요.
+function aiCard(from) {
+  if (acc !== 'issuepan') return false;
+  try {
+    const q = JSON.parse(fs.readFileSync(path.join(src, '../../.card-qa', date, path.basename(from) + '.json'), 'utf8')).query;
+    return /(^|\/)ai_/i.test(new URLSearchParams(q).get('bg') || '');
+  } catch { return false; }
+}
 const outDir = path.join(root, 'queue', acc, date);
 fs.mkdirSync(outDir, { recursive: true });
 const file = path.join(outDir, 'posts.json');
@@ -77,16 +85,19 @@ for (const no of Object.keys(rows).sort()) {
   const [text, ...replies] = body.split(/\n-{3,}\n/).map(s => s.trim()).filter(Boolean);
   const long = [text, ...replies].find(t => [...t].length > 500);
   if (long) { warn.push(`${no}: 500자를 넘는 칸이 있어 건너뜀 (${[...long].length}자)`); continue; }
-  let img = '';
+  let img = '', ai = false;
   if (photo) {
     // "사진: 카드" → 그날 인스타 카드 사진을 그대로 써요 (2026-12-08 사용자 요청: 검토 페이지에서 '인스타 카드로' 선택)
     const from = photo === '카드' ? path.join(src, rows[no].file) : path.join(src, '스레드사진', photo);
     if (!fs.existsSync(from)) { warn.push(`${no}: 사진 파일이 없어 건너뜀 (${from})`); continue; }
+    // 2027-01-01 사용자 결정 "AI 표시 빼되 인스타 스레드에서 요구하는 경우에만 넣어": 메타는 실제 사진처럼 보이는 AI 이미지에만 표시를 요구해요.
+    // 만화·그림 카드와 직접 찍은 사진, 무료 사진은 표시하지 않아요.
+    ai = photo === '카드' ? aiCard(from) : /^\d\d_ai_/.test(photo);
     img = `${no}${path.extname(from).toLowerCase() || '.jpg'}`;
     if (photo === '카드') cropForThreads(from, path.join(outDir, img)); else fs.copyFileSync(from, path.join(outDir, img));
   }
   // 2026-12-15 PawPick 사용자 결정: 계정에 topic이 있으면 그 주제(게시판)로 올려요(Threads topic_tag). topic 없는 계정은 그대로 주제 없음.
-  byNo[no] = { no, at,...(img && { image: img }), ...(info.topic && { topic: tag || info.topic }), text, ...(replies.length && { replies }), status: 'wait' };
+  byNo[no] = { no, at,...(img && { image: img }), ...(ai && { ai: true }), ...(info.topic && { topic: tag || info.topic }), text, ...(replies.length && { replies }), status: 'wait' };
 }
 const posts = Object.values(byNo).sort((a, b) => a.no.localeCompare(b.no));
 fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');

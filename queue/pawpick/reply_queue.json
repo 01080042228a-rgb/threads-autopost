@@ -111,21 +111,27 @@
     "comment_id": "18118407833154568",
     "to": "banjjakcat",
     "text": "다음 생에......ㅋㅋㅋㅋ 아아악 벌써 연휴가 가버리다니 이럴수가 ㅠ 벌써 출근하기 싫어",
-    "status": "wait",
-    "approved_at": "2027-01-02T00:10:09.310Z"
+    "status": "done",
+    "approved_at": "2027-01-02T00:10:09.310Z",
+    "id": "17931535353451601",
+    "posted_at": "2027-01-02T00:22:35.086Z"
   },
   {
     "comment_id": "18194482450411348",
     "to": "dailypuppy2370",
     "text": "그니까여 ㅋㅋㅋ 내심 놀아주는거 바라고 있었는데 가신다니까 아쉬웠나 봐요",
-    "status": "wait",
-    "approved_at": "2027-01-02T00:10:09.312Z"
+    "status": "done",
+    "approved_at": "2027-01-02T00:10:09.312Z",
+    "id": "18082197941474118",
+    "posted_at": "2027-01-02T00:22:45.525Z"
   },
   {
     "comment_id": "17938191972423860",
     "to": "jinh.p_",
     "text": "스몰톡은 핑계고 사실 자랑하고 싶었지??ㅋㅋㅋㅋ 이런건 숨기지 말고 마구마구 자랑해줘..... 재난문자 보내란 말이야",
     "status": "wait",
-    "approved_at": "2027-01-02T00:16:26.991Z"
+    "approved_at": "2027-01-02T00:16:26.991Z",
+    "tries": 1,
+    "error": "The requested resource does not exist"
   }
 ]

@@ -1706,7 +1706,8 @@
     "username": "baneelq",
     "text": "내 사랑 둘째야❤️",
     "timestamp": "2026-12-30T18:36:58+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18153026635605627",
@@ -1796,7 +1797,8 @@
     "username": "bubu1803",
     "text": "언니집 놀이 ㅋ",
     "timestamp": "2026-12-31T00:51:36+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18123003437021959",
@@ -1868,7 +1870,8 @@
     "username": "yonayonayulu",
     "text": "",
     "timestamp": "2026-12-31T05:40:48+0000",
-    "status": "new"
+    "status": "answered",
+    "by": "owner"
   },
   {
     "id": "18087096695743648",
@@ -2453,6 +2456,16 @@
     "username": "antipsychosong",
     "text": "콩순이...캐릭터 콩순이닮음",
     "timestamp": "2027-01-01T23:37:37+0000",
+    "status": "new"
+  },
+  {
+    "id": "18366889819220621",
+    "post_no": "04",
+    "post_day": "2026-12-30",
+    "post_text": "폰 배경 댕댕이 고양이로 해둔 사람 있어??\n자랑하고 싶으면 여기다 해주라 ㅋㅋㅋ",
+    "username": "gicanju",
+    "text": "앞에 있는애 첫째방자 뒤에 둘째 향단 프사는  세째 홍련",
+    "timestamp": "2027-01-02T00:35:39+0000",
     "status": "new"
   }
 ]

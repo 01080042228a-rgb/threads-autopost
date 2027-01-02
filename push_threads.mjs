@@ -48,6 +48,17 @@ for (const sec of md.split(/^(?=## \d{2} )/m)) {
   if (m) threads[m[1]] = m[2].trim();
 }
 
+// 2027-01-02 PawPick 사용자 결정: 강아지·고양이 게시판보다 Cats of Threads·Dogs of Threads 중심으로 올려요.
+// 글에 나온 동물을 먼저 보고(둘 다면 먼저 나온 쪽), 글에 없으면 태그로 골라요. 둘 다 없으면 원래 태그 그대로예요.
+function board(text, tag) {
+  if (!info.boards) return tag;
+  for (const s of [text, tag]) {
+    const cat = s.search(/고양이|냥|츄르|\bcats?\b/i), dog = s.search(/강아지|댕댕|멍멍|멍뭉|반려견|닥스훈트|코기|푸들|말티즈|비숑|포메|리트리버|진돗개|시바견|\bdogs?\b/i);
+    if (cat >= 0 || dog >= 0) return info.boards[dog < 0 || (cat >= 0 && cat < dog) ? 'cat' : 'dog'];
+  }
+  return tag;
+}
+
 // 이슈판 카드 배경이 AI로 만든 실사 연출인지 카드 기록으로 확인해요.
 function aiCard(from) {
   if (acc !== 'issuepan') return false;
@@ -97,7 +108,7 @@ for (const no of Object.keys(rows).sort()) {
     if (photo === '카드') cropForThreads(from, path.join(outDir, img)); else fs.copyFileSync(from, path.join(outDir, img));
   }
   // 2026-12-15 PawPick 사용자 결정: 계정에 topic이 있으면 그 주제(게시판)로 올려요(Threads topic_tag). topic 없는 계정은 그대로 주제 없음.
-  byNo[no] = { no, at,...(img && { image: img }), ...(ai && { ai: true }), ...(info.topic && { topic: tag || info.topic }), text, ...(replies.length && { replies }), status: 'wait' };
+  byNo[no] = { no, at,...(img && { image: img }), ...(ai && { ai: true }), ...(info.topic && { topic: board(text, tag || info.topic) }), text, ...(replies.length && { replies }), status: 'wait' };
 }
 const posts = Object.values(byNo).sort((a, b) => a.no.localeCompare(b.no));
 fs.writeFileSync(file, JSON.stringify(posts, null, 2) + '\n');

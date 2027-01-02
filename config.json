@@ -39,6 +39,7 @@
       "secret": "THREADS_TOKEN_PAWPICK",
       "own_review": true,
       "topic": "반려동물",
+      "boards": { "cat": "Cats of Threads", "dog": "Dogs of Threads" },
       "thread_slots": [
         "08:00",
         "12:30",

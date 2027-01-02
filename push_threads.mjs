@@ -49,14 +49,14 @@ for (const sec of md.split(/^(?=## \d{2} )/m)) {
 }
 
 // 2027-01-02 PawPick 사용자 결정: 강아지·고양이 게시판보다 Cats of Threads·Dogs of Threads 중심으로 올려요.
-// 글에 나온 동물을 먼저 보고(둘 다면 먼저 나온 쪽), 글에 없으면 태그로 골라요. 둘 다 없으면 원래 태그 그대로예요.
+// 글에 한 동물만 나오면 그쪽, 둘 다 나오면 태그가 가리키는 쪽, 태그로도 모르면 먼저 나온 쪽이에요. 어디에도 없으면 원래 태그 그대로예요.
 function board(text, tag) {
   if (!info.boards) return tag;
-  for (const s of [text, tag]) {
-    const cat = s.search(/고양이|냥|츄르|\bcats?\b/i), dog = s.search(/강아지|댕댕|멍멍|멍뭉|반려견|닥스훈트|코기|푸들|말티즈|비숑|포메|리트리버|진돗개|시바견|\bdogs?\b/i);
-    if (cat >= 0 || dog >= 0) return info.boards[dog < 0 || (cat >= 0 && cat < dog) ? 'cat' : 'dog'];
-  }
-  return tag;
+  const look = s => [s.search(/고양이|냥|츄르|\bcats?\b/i), s.search(/강아지|댕댕|멍멍|멍뭉|반려견|닥스훈트|코기|푸들|말티즈|비숑|포메|리트리버|진돗개|시바견|\bdogs?\b/i)];
+  const one = ([cat, dog]) => cat >= 0 && dog < 0 ? 'cat' : dog >= 0 && cat < 0 ? 'dog' : '';
+  const [cat, dog] = look(text);
+  const pick = one([cat, dog]) || one(look(tag)) || (cat < 0 ? '' : cat < dog ? 'cat' : 'dog');
+  return pick ? info.boards[pick] : tag;
 }
 
 // 이슈판 카드 배경이 AI로 만든 실사 연출인지 카드 기록으로 확인해요.
